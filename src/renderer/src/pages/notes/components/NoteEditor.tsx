@@ -30,9 +30,14 @@ const NoteEditor: FC<NoteEditorProps> = ({ note, onContentChange }) => {
   const [flash, setFlash] = useState<'' | 'ok' | 'fail'>('')
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pendingSaveRef = useRef<{ id: number; value: string } | null>(null)
   const noteIdRef = useRef<number | null>(null)
   const textRef = useRef('')
-  const lastSnapshotRef = useRef<{ ts: number; content: string }>({ ts: 0, content: '' })
+  const lastSnapshotRef = useRef<{ noteId: number | null; ts: number; content: string }>({
+    noteId: null,
+    ts: 0,
+    content: ''
+  })
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const doFlash = (state: 'ok' | 'fail') => {
@@ -44,6 +49,16 @@ const NoteEditor: FC<NoteEditorProps> = ({ note, onContentChange }) => {
   // 切换便签：载入内容（父组件保证切换前已落盘上一条）
   useEffect(() => {
     const noteId = note?.id ?? null
+    // 上一条便签的防抖草稿若尚未落盘，切换瞬间立即写入，避免随后卸载/关闭丢字
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+    }
+    const pending = pendingSaveRef.current
+    if (pending) {
+      pendingSaveRef.current = null
+      void db.hub_notes.update(pending.id, { content: pending.value, updatedAt: Date.now() })
+    }
     setText(note?.content ?? '')
     textRef.current = note?.content ?? ''
     noteIdRef.current = noteId
@@ -56,17 +71,22 @@ const NoteEditor: FC<NoteEditorProps> = ({ note, onContentChange }) => {
           // 查询期间又切走了便签 → 丢弃过期结果，避免覆盖新便签的快照状态
           if (noteIdRef.current !== noteId) return
           const latest = list.filter((s) => s.locked !== 1).sort((a, b) => b.ts - a.ts)[0]
-          lastSnapshotRef.current = latest ? { ts: latest.ts, content: latest.content } : { ts: 0, content: '' }
+          lastSnapshotRef.current = latest
+            ? { noteId, ts: latest.ts, content: latest.content }
+            : { noteId, ts: 0, content: '' }
         })
+    } else {
+      lastSnapshotRef.current = { noteId: null, ts: 0, content: '' }
     }
   }, [note?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const takeSnapshot = useCallback(async (noteId: number, content: string) => {
     const last = lastSnapshotRef.current
-    if (last.ts && Date.now() - last.ts < SNAPSHOT_MIN_INTERVAL) return
-    if (last.content === content) return
+    const sameNote = last.noteId === noteId
+    if (sameNote && last.ts && Date.now() - last.ts < SNAPSHOT_MIN_INTERVAL) return
+    if (sameNote && last.content === content) return
     await db.hub_note_history.add({ noteId, content, ts: Date.now(), locked: 0 })
-    lastSnapshotRef.current = { ts: Date.now(), content }
+    lastSnapshotRef.current = { noteId, ts: Date.now(), content }
     // 未锁定超上限 → 删最旧
     const unlocked = (await db.hub_note_history.where('noteId').equals(noteId).toArray())
       .filter((s) => s.locked !== 1)
@@ -77,14 +97,14 @@ const NoteEditor: FC<NoteEditorProps> = ({ note, onContentChange }) => {
     }
   }, [])
 
-  // 卸载前落盘未保存内容（textRef 镜像最新输入，避免闭包捕获挂载时的空值）
+  // 卸载前落盘未保存内容（pendingSaveRef 记录最新未落盘草稿，空内容同样需要落盘）
   useEffect(() => {
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current)
       if (flashTimer.current) clearTimeout(flashTimer.current)
-      const id = noteIdRef.current
-      if (id != null && textRef.current)
-        void db.hub_notes.update(id, { content: textRef.current, updatedAt: Date.now() })
+      const pending = pendingSaveRef.current
+      pendingSaveRef.current = null
+      if (pending) void db.hub_notes.update(pending.id, { content: pending.value, updatedAt: Date.now() })
     }
   }, [])
 
@@ -97,11 +117,17 @@ const NoteEditor: FC<NoteEditorProps> = ({ note, onContentChange }) => {
     if (saveTimer.current) clearTimeout(saveTimer.current)
     // 捕获调度时的便签 id：防抖期间切换便签，避免旧内容写入新便签
     const scheduledId = noteIdRef.current
+    if (scheduledId == null) return
+    pendingSaveRef.current = { id: scheduledId, value }
     saveTimer.current = setTimeout(async () => {
       saveTimer.current = null
-      if (scheduledId == null) return
       await db.hub_notes.update(scheduledId, { content: value, updatedAt: Date.now() })
-      onContentChange(scheduledId, value)
+      const pending = pendingSaveRef.current
+      if (pending?.id === scheduledId && pending.value === value) {
+        pendingSaveRef.current = null
+        // 仅当本次落盘仍是最新草稿且未切走时才回写父组件，避免覆盖新便签的未落盘草稿
+        if (noteIdRef.current === scheduledId) onContentChange(scheduledId, value)
+      }
       await bumpActivity('note')
       await takeSnapshot(scheduledId, value)
     }, AUTOSAVE_DELAY)

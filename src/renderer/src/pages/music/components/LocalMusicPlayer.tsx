@@ -103,7 +103,11 @@ const LocalMusicPlayer: FC = () => {
   const onClear = async () => {
     setClearOpen(false)
     player.stop()
-    await db.music_tracks.clear()
+    // 同时清掉已保存的文件夹：否则下次进入页面自动重扫会把刚清空的曲目全部重新加回
+    await db.transaction('rw', db.music_tracks, db.music_folders, async () => {
+      await db.music_tracks.clear()
+      await db.music_folders.clear()
+    })
     player.showTip('播放列表已清空')
   }
 
@@ -231,7 +235,7 @@ const LocalMusicPlayer: FC = () => {
         danger
         onCancel={() => setClearOpen(false)}
         onOk={() => void onClear()}>
-        将移除全部 {tracks.length} 首曲目（不会删除本地文件，收藏状态一并清除）。
+        将移除全部 {tracks.length} 首曲目与已添加的文件夹记录（不会删除本地文件，收藏状态一并清除）。
       </MXDialog>
     </MXCard>
   )

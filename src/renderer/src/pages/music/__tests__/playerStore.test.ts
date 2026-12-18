@@ -179,6 +179,22 @@ describe('PlayerStore FM 电台', () => {
     expect(store.getFmSnapshot().status).toBe('connecting')
   })
 
+  it('暂停后恢复 10s 未 playing 同样判失败并延迟切台', () => {
+    const { store, engine, dispatch } = createStore()
+    store.setStations([station('http://a/stream'), station('http://b/stream')])
+    store.fmPlay('http://a/stream')
+    dispatch('playing')
+    store.fmToggle()
+    expect(store.getFmSnapshot().status).toBe('paused')
+    store.fmToggle()
+    expect(store.getFmSnapshot().status).toBe('connecting')
+    vi.advanceTimersByTime(10_000)
+    expect(store.getFmSnapshot().status).toBe('error')
+    vi.advanceTimersByTime(2_000)
+    expect(engine.snapshot().url).toBe('http://b/stream')
+    expect(store.getFmSnapshot().status).toBe('connecting')
+  })
+
   it('连续失败达到电台总数则停止', () => {
     const { store, engine } = createStore()
     store.setStations([station('http://a/stream'), station('http://b/stream')])

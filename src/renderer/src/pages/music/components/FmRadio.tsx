@@ -77,6 +77,8 @@ const FmRadio: FC = () => {
   const [loading, setLoading] = useState(false)
   const [searchMode, setSearchMode] = useState<SearchMode>('keyword')
   const [searchText, setSearchText] = useState('')
+  // 搜索刷新计数：递增即触发搜索 effect 重新请求（替代清空再回填文本的 hack，避免覆盖用户新输入）
+  const [searchRefresh, setSearchRefresh] = useState(0)
   const [excludedUrls, setExcludedUrls] = useState<string[]>(() => getExcludedUrls())
   const [customOpen, setCustomOpen] = useState(false)
   const [customName, setCustomName] = useState('')
@@ -133,7 +135,7 @@ const FmRadio: FC = () => {
       }
     }, 200)
     return () => clearTimeout(timer)
-  }, [searchText, searchMode])
+  }, [searchText, searchMode, searchRefresh])
 
   // rawList 依赖 tab 状态切换，必须在 useMemo 内计算：
   // 每次渲染新建的数组引用（尤其 favorites || [] 兜底）会让下方 stations memo 依赖漂移而整体失效
@@ -147,13 +149,8 @@ const FmRadio: FC = () => {
 
   // 控制栏 ↻：板块为内置静态数据、收藏为 Dexie 实时，仅搜索需要重新拉取
   const forceRefresh = useCallback(() => {
-    if (tabRef.current !== 'search') return
-    const text = searchText.trim()
-    if (text) {
-      setSearchText('')
-      setTimeout(() => setSearchText(text), 0)
-    }
-  }, [searchText])
+    if (tabRef.current === 'search') setSearchRefresh((n) => n + 1)
+  }, [])
 
   const toggleFavorite = useCallback(
     async (s: RadioStation) => {

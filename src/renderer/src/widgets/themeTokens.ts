@@ -8,13 +8,12 @@ export type WidgetThemeTokens = {
   text?: string
   text2?: string
   text3?: string
-  mode?: string
 }
 
 /**
  * 应用主题 token 到 :root CSS 变量。
- * - 主窗口按 `--color-*` 变量给出实际色值 → 映射到挂件的语义变量（--accent/--bg/--soft 等）
- * - mode 决定是否覆盖深浅基色（主窗口主题与系统深浅可能不同）
+ * 主窗口按 `--color-*` 变量给出实际色值 → 映射到挂件的语义变量（--accent/--bg/--soft 等），
+ * 主窗口主题与系统深浅不一致时以推送色值为准覆盖。
  */
 export function applyThemeTokens(tokens: WidgetThemeTokens): void {
   const root = document.documentElement

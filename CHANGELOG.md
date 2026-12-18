@@ -5,6 +5,64 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 并遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.12.1] - 2026-12-19
+
+### 核心主题：桌面助手精简 + FM 电台全量修复 + 全仓代码审查
+
+**不新增依赖、不改数据库结构、不新增功能入口，用户数据完全兼容。** 本版移除桌面助手中低使用率的天气 / 剪贴板 TAB 及其后端，逐台修复 121 台内置 FM 电台失效源，并完成一轮全仓代码审查与缺陷修复。
+
+---
+
+#### 一、桌面助手挂件精简为四个视图
+
+- **移除天气 TAB**：删除 `src/renderer/src/widgets/music/weather/`（`WeatherView.tsx`、`api.ts`、`weatherCodes.ts` 及 2 个测试文件）；`MusicWidgetApp.tsx` 移除天气延迟挂载、尺寸记忆、图标与视图分支。
+- **移除剪贴板 TAB**：删除 `src/renderer/src/widgets/music/ClipboardView.tsx`。
+- **移除剪贴板后端**：删除 `src/main/services/ClipboardService.ts`、`clipboardLogic.ts`、`clipboardSequence.ts` 及 `__tests__/ClipboardService.test.ts`、`__tests__/clipboardSequence.test.ts`；`src/main/index.ts` 不再调用 `clipboardService.init()` / `stop()`（主进程不再常驻 500ms 剪贴板轮询）。
+- **移除剪贴板 IPC / Preload / 类型**：`packages/shared/IpcChannel.ts` 删除 9 个 `Clipboard_*` 通道与 `ClipboardItem` / `ClipboardLimits` 类型；`src/preload/index.ts` 删除 `window.api.clipboard`。
+- **样式清理**：`src/renderer/src/widgets/music/music.css` 移除约 780 行天气 / 剪贴板专属样式。
+- **兼容处理**：挂件顶栏 `VIEWS` / `View` / `VIEW_DEFAULT_SIZE` / `VIEW_META` 收敛为 `local` / `fm` / `notes` / `todos`；旧版本 localStorage 残留的 `weather` / `clipboard` 值视为无效，首次快照自动回落到主窗口当前播放源。
+
+#### 二、FM 电台 121 台全量修复
+
+- `src/renderer/src/pages/music/services/stations.json` 逐台验证并修复：**修复 31 个失效源、替换 16 个不可修复电台为同类可用台、13 个蜻蜓 FM 台切换为 HLS `https://ls.qingting.fm/live/<id>.m3u8`**；补充 CNR HLS、`asiafm.hk` 与部分镜像地址。
+- 当前四板块共 121 台：国内综合 30（25 HLS）/ 国内音乐 31（14 HLS）/ 国外综合 30（8 HLS）/ 国外音乐 30（1 HLS），合计 48 路 HLS 经 hls.js 播放。
+- 同步更新 `src/renderer/src/pages/music/__tests__/radioBoards.test.ts` 的 RTHK / 新城等 HLS 断言（改为修复后的 m3u8 地址）。
+- 连通性验证：119 台单次通过，2 个 qtfm MP3 源偶发响应慢（重试可通）。
+
+#### 三、全仓代码审查与缺陷修复
+
+**便签 / 闹钟**
+
+- `NoteEditor` 引入 `pendingSaveRef`：切签 / 卸载时立即落盘未保存草稿，**清空为 `""` 同样落盘**（旧卸载兜底 `if (textRef.current)` 会丢清空操作）；旧便签异步保存不再回写覆盖新便签的 `onContentChange` 引用；`lastSnapshotRef` 增加 `noteId` 维度，避免跨便签快照状态污染。
+- `AlarmEngineHost`（Router 根常驻）启动即恢复 `alarmVolume` 并调用 `alarmSounds.ensureCustomBuffers()` 预加载自定义铃声（幂等 + `loadingIds` 防并发重复解码）；未进入便签页闹钟也按用户设置响铃。
+- `SoundPicker` 重复选择同一文件复用已有 `customSound.id`（避免 reducer 按 `filePath` 去重后新 id 未入库、选中值失效）；`alarmSounds.preview()` 试听中切换会打断旧试听。
+- `alarmScheduler.RingingInfo` 透传 `timeText`，被倒计时打断后恢复的闹钟通知不丢时间。
+
+**音乐 / FM**
+
+- `LocalMusicPlayer` 清空播放列表改为事务内同时清空 `music_tracks` 与 `music_folders`（否则下次进页自动重扫会把曲目全部加回），确认弹窗文案同步更新。
+- `FmRadio` 搜索刷新改用 `searchRefresh` 计数触发 effect，替换「清空文本再回填」写法，避免覆盖用户新输入。
+- `playerStore.fmToggle()` 暂停恢复的 10s 超时路径补 `engine.pause()`，与首次播放超时路径一致；`playerStore.test.ts` 新增「暂停后恢复 10s 未 playing 同样判失败并延迟切台」回归用例。
+- 挂件 `FmRadioView` 播放态只看 `fm.status === 'playing'`（主窗口播本地音乐时不再误显示 FM 播放中）。
+
+**挂件 / 设置 / 主题**
+
+- `NotesView` 防抖回调仅在草稿仍为最新时清 `dirty` / `pendingDraft`；`visibilitychange` 监听器正确解绑；`flushPendingDraft()` 成功后清理待保存标记；`TodosView` 改为复用 `hubHelpers.bumpActivity('todo')`。
+- `LocalPlayerView` 进度条补 `onKeyUp` 提交键盘 seek（方向键 / Home / End 等）。
+- `WindowService` 挂件窗口 `closed` 时向主窗口发送 `MusicWidget_OnMsg { t: 'widget:closed' }`；`protocol.ts` 新增协议类型，`widgetBridge.ts` 收到后停止 4/s 进度定时器。
+- `GeneralSettings` 挂件显示开关在窗口 `focus` / `visibilitychange` 时回查 `musicWidget.isVisible()`。
+- 移除主题 token 中从未被消费的 `mode` 字段（`ThemeProvider.tsx`、`widgets/themeTokens.ts` 同步收窄）。
+
+#### 四、验证
+
+- `pnpm typecheck`：node / web / aiCore 三路全部通过。
+- `pnpm exec oxlint --deny-warnings`：全仓 1297 文件，0 警告 0 错误。
+- `biome format`：修改文件全部通过。
+- `pnpm test`：**260 个测试文件 / 3929 项通过 / 8 项跳过 / 0 失败**；音乐模块 7 文件 67 用例；音乐 + 便签 + 主题定向测试 12 文件 103 用例。
+- Windows x64 安装版与绿色版重新打包，产物文件名自带 `1.12.1` 版本号。
+
+---
+
 ## [1.12.0] - 2026-11-25
 
 ### 核心主题：三处内存优化 —— 截图按需启动、快捷助手闲置释放、小程序回收提速

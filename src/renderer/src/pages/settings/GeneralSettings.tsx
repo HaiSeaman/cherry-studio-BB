@@ -81,8 +81,19 @@ const GeneralSettings: FC = () => {
     void window.api.getAppInfo().then((info) => setAppVersion(info.version))
   }, [])
 
+  // 挂件可从自身关闭按钮/托盘关闭，设置页停留期间回到前台时回查真实可见状态
   useEffect(() => {
-    void window.api.musicWidget.isVisible().then(setMusicWidgetVisible)
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return
+      void window.api.musicWidget.isVisible().then(setMusicWidgetVisible)
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [])
 
   const updateTray = (isShowTray: boolean) => {

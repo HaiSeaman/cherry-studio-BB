@@ -140,6 +140,8 @@ const SOUND_FNS: Record<AlarmSoundType, SoundFn> = {
 class AlarmSounds {
   /** 自定义声音缓存（id → 解码后的 AudioBuffer），经 setCustomBuffer 注入 */
   private customBuffers = new Map<string, AudioBuffer>()
+  /** 正在解码中的自定义声音 id，避免多个入口并发重复读盘/解码 */
+  private loadingIds = new Set<string>()
   private customSource: AudioBufferSourceNode | null = null
 
   /** 解码自定义声音文件（IPC 读出的二进制） */
@@ -155,6 +157,29 @@ class AlarmSounds {
 
   setCustomBuffer(id: string, buffer: AudioBuffer): void {
     this.customBuffers.set(id, buffer)
+  }
+
+  /**
+   * 预加载并解码自定义声音缓存（幂等，失败静默跳过，响铃时回退默认铃声）。
+   * 由应用级 AlarmEngineHost 与 SoundPicker 共同调用，保证重启后未进入便签页闹钟也能用自定义声音。
+   */
+  async ensureCustomBuffers(customs: { id: string; filePath: string }[]): Promise<void> {
+    await Promise.all(
+      customs.map(async (s) => {
+        if (this.customBuffers.has(s.id) || this.loadingIds.has(s.id)) return
+        this.loadingIds.add(s.id)
+        try {
+          const res = await window.api.music.readAudioFile(s.filePath)
+          if (!res?.success) return
+          const buffer = await this.decodeCustom(res.data)
+          if (buffer) this.customBuffers.set(s.id, buffer)
+        } catch {
+          // 文件缺失/读取失败忽略
+        } finally {
+          this.loadingIds.delete(s.id)
+        }
+      })
+    )
   }
 
   hasCustomBuffer(id: string): boolean {
@@ -227,9 +252,10 @@ class AlarmSounds {
     return ringing
   }
 
-  /** 选择铃声时试听：响 1.5 秒自动停；闹钟响铃中直接忽略，避免掐断正在响的闹钟 */
+  /** 选择铃声时试听：响 1.5 秒自动停；真闹钟响铃中直接忽略，试听中切换则打断并试听新铃声 */
   preview(sound: string): void {
-    if (ringing) return
+    if (ringing && !previewTimer) return
+    if (previewTimer) this.stop()
     this.start(sound)
     previewTimer = setTimeout(() => {
       previewTimer = null

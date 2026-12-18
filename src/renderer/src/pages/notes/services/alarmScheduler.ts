@@ -5,7 +5,7 @@ import type { HubAlarm } from '../types'
 import { alarmSounds } from './alarmSounds'
 import { ALARM_FIRE_WINDOW_SEC, computeDueAlarms, pad2 } from './schedule'
 
-export type RingingInfo = { label: string; sound: string; fromTimer?: boolean }
+export type RingingInfo = { label: string; sound: string; timeText?: string; fromTimer?: boolean }
 
 /** 排队中的待响项：定时闹钟与外部倒计时共用一条队列 */
 type RingQueueItem = {
@@ -101,6 +101,7 @@ class AlarmScheduler {
       this.ringQueue.unshift({
         label: interrupted.label,
         sound: interrupted.sound,
+        timeText: interrupted.timeText,
         fromTimer: interrupted.fromTimer,
         resume: true
       })
@@ -138,7 +139,7 @@ class AlarmScheduler {
       return
     }
     this.startRinging(
-      { label: next.label, sound: next.sound },
+      { label: next.label, sound: next.sound, timeText: next.timeText },
       '闹钟响铃',
       `${next.timeText ?? ''}${next.label ? ` · ${next.label}` : ''}`
     )

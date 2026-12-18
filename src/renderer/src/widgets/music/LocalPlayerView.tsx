@@ -116,6 +116,11 @@ const LocalPlayerView: FC<LocalPlayerViewProps> = ({ state }) => {
           onPointerCancel={() => {
             dragging.current = false
           }}
+          onKeyUp={(e) => {
+            if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
+              commitSeek(Number(e.currentTarget.value))
+            }
+          }}
         />
         <div className="progress-track">
           <div ref={barRef} className="progress-fill" />

@@ -54,4 +54,6 @@ export type WidgetMsg =
   | { t: 'snapshot'; s: WidgetPlayerState; stations: RadioStation[] }
   | { t: 'update'; s: WidgetPlayerState }
   | { t: 'pos'; p: number; d: number }
+  /** 主进程 → 主窗口：挂件窗口已销毁（停止状态广播与进度定时器） */
+  | { t: 'widget:closed' }
   | WidgetCmd

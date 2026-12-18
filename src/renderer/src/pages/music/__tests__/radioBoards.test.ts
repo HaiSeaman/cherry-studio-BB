@@ -94,8 +94,8 @@ describe('RADIO_BOARDS 板块数据', () => {
     for (const s of all) {
       if (/\.m3u8($|\?)/i.test(s.url)) expect(s.codec).toBe('HLS')
     }
-    // RTHK 等无 .m3u8 后缀的 HLS 流也必须是 HLS（靠数据里的 type 判定）
-    const rthk = all.find((s) => s.url === 'https://stm.rthk.hk/radio1')
+    // RTHK 等板块 HLS 流必须标记为 HLS（靠数据里的 type 判定）
+    const rthk = all.find((s) => s.url === 'https://rthkradio1-live.akamaized.net/hls/live/2035313/radio1/master.m3u8')
     expect(rthk?.codec).toBe('HLS')
   })
 })
@@ -107,11 +107,11 @@ describe('isHlsStation', () => {
     expect(isHlsStation('https://example.com/live', 'MP3')).toBe(false)
   })
 
-  it('识别无 .m3u8 后缀的板块 HLS 流（RTHK / 商业电台 / 新城）', () => {
-    expect(isHlsStation('https://stm.rthk.hk/radio1')).toBe(true)
-    expect(isHlsStation('https://stm.rthk.hk/radiopth')).toBe(true)
-    expect(isHlsStation('https://stream.crhk.com.hk/881')).toBe(true)
-    expect(isHlsStation('https://stream.metroradio.com.hk/997')).toBe(true)
+  it('板块内 HLS 流均可被识别（RTHK / 新城等）', () => {
+    expect(isHlsStation('https://rthkradio1-live.akamaized.net/hls/live/2035313/radio1/master.m3u8')).toBe(true)
+    expect(isHlsStation('https://rthkradiopth-live.akamaized.net/hls/live/2040082/radiopth/master.m3u8')).toBe(true)
+    expect(isHlsStation('https://1603884249.rsc.cdn77.org/1603884249/index.m3u8')).toBe(true)
+    expect(isHlsStation('https://1716664847.rsc.cdn77.org/1716664847/tracks-a1/mono.ts.m3u8')).toBe(true)
   })
 
   it('.m3u8 后缀兜底（覆盖自定义电台与搜索来源）', () => {

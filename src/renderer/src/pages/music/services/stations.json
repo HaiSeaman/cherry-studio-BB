@@ -2,8 +2,8 @@
   "domestic_news": [
     {
       "name": "中国之声 (CNR-1 国家级综合广播)",
-      "url": "https://lhttp.qtfm.cn/live/15318317/64k.mp3",
-      "type": "mp3",
+      "url": "https://ngcdn001.cnr.cn/live/zgzs/index.m3u8",
+      "type": "m3u8",
       "desc": "中央广播电视总台主力综合新闻广播",
       "badge": "国家台",
       "id": "d_n_1"
@@ -18,8 +18,8 @@
     },
     {
       "name": "北京新闻广播 (FM94.5 权威资讯)",
-      "url": "https://lhttp.qtfm.cn/live/339/64k.mp3",
-      "type": "mp3",
+      "url": "https://ls.qingting.fm/live/339.m3u8",
+      "type": "m3u8",
       "desc": "首都第一新闻声音，权威聚焦",
       "badge": "地方台",
       "id": "d_n_3"
@@ -66,8 +66,8 @@
     },
     {
       "name": "上海交通广播 (FM105.7 畅行申城)",
-      "url": "https://lhttp.qtfm.cn/live/1262/64k.mp3",
-      "type": "mp3",
+      "url": "https://ls.qingting.fm/live/1262.m3u8",
+      "type": "m3u8",
       "desc": "上海出行动态、民生与实时交通脉搏",
       "badge": "交通台",
       "id": "d_n_9"
@@ -82,15 +82,15 @@
     },
     {
       "name": "湖北之声 (FM104.6 湖北综合)",
-      "url": "https://lhttp.qtfm.cn/live/20500215/64k.mp3",
-      "type": "mp3",
+      "url": "https://ls.qingting.fm/live/1303.m3u8",
+      "type": "m3u8",
       "desc": "荆楚第一综合资讯大台",
       "badge": "地方台",
       "id": "d_n_11"
     },
     {
       "name": "天津新闻广播 (FM97.2 津门资讯)",
-      "url": "https://lhttp.qtfm.cn/live/1089/64k.mp3",
+      "url": "https://lhttp.qtfm.cn/live/5022134/64k.mp3",
       "type": "mp3",
       "desc": "天津主力新闻频道，聚焦环渤海动态",
       "badge": "地方台",
@@ -98,8 +98,8 @@
     },
     {
       "name": "长春新闻综合广播 (FM88.9 东北之声)",
-      "url": "https://lhttp.qtfm.cn/live/1951/64k.mp3",
-      "type": "mp3",
+      "url": "https://ls.qingting.fm/live/1951.m3u8",
+      "type": "m3u8",
       "desc": "白山黑水资讯，东北综合民生大台",
       "badge": "地方台",
       "id": "d_n_13"
@@ -114,71 +114,71 @@
     },
     {
       "name": "广东新闻广播 (FM91.4 粤听全球)",
-      "url": "https://lhttp.qtfm.cn/live/1254/64k.mp3",
-      "type": "mp3",
+      "url": "https://ls.qingting.fm/live/1254.m3u8",
+      "type": "m3u8",
       "desc": "南粤政经大台，权威大湾区时事",
       "badge": "地方台",
       "id": "d_n_15"
     },
     {
       "name": "广东珠江经济台 (FM97.4)",
-      "url": "https://lhttp.qtfm.cn/live/1259/64k.mp3",
-      "type": "mp3",
+      "url": "https://ls.qingting.fm/live/1259.m3u8",
+      "type": "m3u8",
       "desc": "经典南粤粤语经济生活综合广播",
       "badge": "粤语台",
       "id": "d_n_16"
     },
     {
       "name": "上海第一财经广播 (FM90.9)",
-      "url": "https://lhttp-hw.qtfm.cn/live/276/64k.mp3",
-      "type": "mp3",
+      "url": "https://ls.qingting.fm/live/276.m3u8",
+      "type": "m3u8",
       "desc": "上海第一财经专业股市金融广播",
       "badge": "财经台",
       "id": "d_n_17"
     },
     {
       "name": "上海东广新闻台 (FM90.9 新闻资讯)",
-      "url": "http://lhttp.qingting.fm/live/275/64k.mp3",
-      "type": "mp3",
+      "url": "https://ls.qingting.fm/live/275.m3u8",
+      "type": "m3u8",
       "desc": "上海东方广播中心即时民生资讯台",
       "badge": "地方台",
       "id": "d_n_18"
     },
     {
       "name": "北京交通广播 (FM103.9 首都出行)",
-      "url": "https://lhttp.qingting.fm/live/336/64k.mp3",
-      "type": "mp3",
+      "url": "https://ls.qingting.fm/live/336.m3u8",
+      "type": "m3u8",
       "desc": "首善之区最权威的交通路况伴随综合广播",
       "badge": "交通台",
       "id": "d_n_19"
     },
     {
       "name": "北京体育广播 (FM102.5 奥运之声)",
-      "url": "https://lhttp.qtfm.cn/live/333/64k.mp3",
-      "type": "mp3",
+      "url": "https://ls.qingting.fm/live/333.m3u8",
+      "type": "m3u8",
       "desc": "全天候体育动态、赛事解说与健康生活",
       "badge": "体育台",
       "id": "d_n_20"
     },
     {
       "name": "香港电台第一台 (RTHK Radio 1 综合新闻)",
-      "url": "https://stm.rthk.hk/radio1",
+      "url": "https://rthkradio1-live.akamaized.net/hls/live/2035313/radio1/master.m3u8",
       "type": "m3u8",
       "desc": "香港特区旗舰时事政论与公共广播",
       "badge": "香港",
       "id": "d_n_21"
     },
     {
-      "name": "商业电台 881 雷霆一台 (香港热线)",
-      "url": "https://stream.crhk.com.hk/881",
+      "name": "新城财经台 (FM104.1 香港财经资讯)",
+      "url": "https://1716664847.rsc.cdn77.org/1716664847/tracks-a1/mono.ts.m3u8",
       "type": "m3u8",
-      "desc": "香港最火爆的时事直击与民生热线",
+      "desc": "香港新城广播财经频道，股市金融与政经时事",
       "badge": "香港",
       "id": "d_n_22"
     },
     {
       "name": "香港电台普通话台 (全方位资讯)",
-      "url": "https://stm.rthk.hk/radiopth",
+      "url": "https://rthkradiopth-live.akamaized.net/hls/live/2040082/radiopth/master.m3u8",
       "type": "m3u8",
       "desc": "华语新闻、两岸聚焦与财经深度",
       "badge": "香港",
@@ -186,7 +186,7 @@
     },
     {
       "name": "新城知讯台 (Metro Info 综合财经)",
-      "url": "https://stream.metroradio.com.hk/997",
+      "url": "https://1603884249.rsc.cdn77.org/1603884249/index.m3u8",
       "type": "m3u8",
       "desc": "都会生活资讯、商业前沿与娱乐",
       "badge": "香港",
@@ -194,7 +194,7 @@
     },
     {
       "name": "D100 香港大国民 (网络综合电台)",
-      "url": "https://live.d100.net/stream",
+      "url": "https://streaming.live365.com/a91285",
       "type": "mp3",
       "desc": "香港本土多元言论与文化广角",
       "badge": "香港",
@@ -202,41 +202,41 @@
     },
     {
       "name": "台北广播电台 (FM93.1 都会资讯)",
-      "url": "https://stream.feed.radio.gov.tw/live/931.mp3",
-      "type": "mp3",
+      "url": "https://stream.ginnet.cloud/live0130lo-yfyo/_definst_/fm/playlist.m3u8",
+      "type": "m3u8",
       "desc": "台北市政要闻、都会生活与文化",
       "badge": "台湾",
       "id": "d_n_26"
     },
     {
       "name": "台湾中央广播电台 (RTI 华语新闻)",
-      "url": "https://stream.rti.org.tw/live/chinese.mp3",
-      "type": "mp3",
+      "url": "https://streamak0138.akamaized.net/live0138lh-mbm9/_definst_/rti3/chunklist.m3u8",
+      "type": "m3u8",
       "desc": "两岸聚焦、国际视野与权威解读",
       "badge": "台湾",
       "id": "d_n_27"
     },
     {
-      "name": "正声综合广播 (FM104.1 宝岛之声)",
-      "url": "https://stream.csbc.com.tw/live/fm1041.mp3",
-      "type": "mp3",
-      "desc": "老牌民营广播，深入宝岛市井民生",
+      "name": "正声广播电台 (FM104.1 宝岛之声)",
+      "url": "http://flv.ccdntech.com/live/_definst_/mp4:vod117_Live/live1/playlist.m3u8",
+      "type": "m3u8",
+      "desc": "台湾老牌民营广播，FM104.1 综合资讯与民生节目",
       "badge": "台湾",
       "id": "d_n_28"
     },
     {
       "name": "高雄广播电台 (FM94.3 港都生活)",
-      "url": "https://stream.kbs.gov.tw/live/fm943.mp3",
-      "type": "mp3",
+      "url": "https://n13.rcs.revma.com/pet2dvug1bkvv",
+      "type": "aac",
       "desc": "南台湾海洋都会政务与民生综合",
       "badge": "台湾",
       "id": "d_n_29"
     },
     {
-      "name": "教育广播电台 (NER 全台联播综合)",
-      "url": "https://stream.ner.gov.tw/live/fm.mp3",
-      "type": "mp3",
-      "desc": "科教文卫、终身学习与社会热点",
+      "name": "中广新闻网 (News Radio FM102.1)",
+      "url": "https://n03.rcs.revma.com/78fm9wyy2tzuv",
+      "type": "aac",
+      "desc": "台湾全天候新闻资讯广播，即时要闻与深度报道",
       "badge": "台湾",
       "id": "d_n_30"
     }
@@ -244,8 +244,8 @@
   "domestic_music": [
     {
       "name": "清晨音乐台 (温暖治愈文艺慢调)",
-      "url": "http://lhttp.qingting.fm/live/4915/64k.mp3",
-      "type": "mp3",
+      "url": "https://ls.qingting.fm/live/4915.m3u8",
+      "type": "m3u8",
       "desc": "民谣、慢歌、文艺清新的轻声陪伴",
       "badge": "治愈台",
       "id": "d_m_1"
@@ -253,8 +253,8 @@
     {
       "id": "d_m_2",
       "name": "广东音乐之声 (FM99.3 华语流行第一台)",
-      "url": "https://lhttp.qtfm.cn/live/1260/64k.mp3",
-      "type": "mp3",
+      "url": "https://ls.qingting.fm/live/1260.m3u8",
+      "type": "m3u8",
       "desc": "粤港澳大湾区专业高品位音乐电台，华语流行与金曲盛宴",
       "badge": "湾区热播"
     },
@@ -268,8 +268,8 @@
     },
     {
       "name": "动感101 (上海流行音乐第一台)",
-      "url": "https://lhttp-hw.qtfm.cn/live/273/64k.mp3",
-      "type": "mp3",
+      "url": "https://ls.qingting.fm/live/273.m3u8",
+      "type": "m3u8",
       "desc": "华语流行音乐风向标，东方风云榜原产地",
       "badge": "流行榜",
       "id": "d_m_4"
@@ -284,7 +284,7 @@
     },
     {
       "name": "中国古风传统民乐台 (国风雅乐之声)",
-      "url": "https://lhttp.qtfm.cn/live/5022107/64k.mp3",
+      "url": "https://lhttp-hw.qtfm.cn/live/5022107/64k.mp3",
       "type": "mp3",
       "desc": "筝箫琴瑟，纯正古风仙韵民乐",
       "badge": "国风台",
@@ -300,8 +300,8 @@
     },
     {
       "name": "AsiaFM 亚洲音乐台 (亚洲顶流流行声)",
-      "url": "https://lhttp.qingting.fm/live/4581/64k.mp3",
-      "type": "mp3",
+      "url": "https://ls.qingting.fm/live/4581.m3u8",
+      "type": "m3u8",
       "desc": "24小时不间断亚洲热播华语日韩金曲",
       "badge": "流行台",
       "id": "d_m_8"
@@ -316,15 +316,15 @@
     },
     {
       "name": "AsiaFM HD高清流行音乐台",
-      "url": "https://lhttp.qtfm.cn/live/15318341/64k.mp3",
-      "type": "mp3",
+      "url": "http://asiafm.hk:8000/asiahd",
+      "type": "aac",
       "desc": "高比特率全天候高品质动感流行音乐",
       "badge": "流行台",
       "id": "d_m_10"
     },
     {
       "name": "AsiaFM 都会音乐台 (都市轻音乐)",
-      "url": "https://lhttp.qtfm.cn/live/15318569/64k.mp3",
+      "url": "https://lhttp-hw.qtfm.cn/live/15318569/64k.mp3",
       "type": "mp3",
       "desc": "都市白领专属的流行慢调与沙发音乐",
       "badge": "轻音乐",
@@ -340,8 +340,8 @@
     },
     {
       "name": "南京经典音乐广播 (FM105.8 慢调时光)",
-      "url": "https://lhttp.qtfm.cn/live/4938/64k.mp3",
-      "type": "mp3",
+      "url": "https://ls.qingting.fm/live/4938.m3u8",
+      "type": "m3u8",
       "desc": "金陵古都的浪漫爵士、蓝调与老歌",
       "badge": "经典台",
       "id": "d_m_13"
@@ -364,7 +364,7 @@
     },
     {
       "name": "浙江音乐调频 (FM96.8 动听968)",
-      "url": "https://lhttp.qtfm.cn/live/20500187/64k.mp3",
+      "url": "https://lhttp-hw.qtfm.cn/live/20500187/64k.mp3",
       "type": "mp3",
       "desc": "江南水乡最受欢迎的品质音乐广播",
       "badge": "流行榜",
@@ -387,10 +387,10 @@
       "id": "d_m_18"
     },
     {
-      "name": "Hit FM 台北之音 (热歌劲曲流行调频)",
-      "url": "http://202.39.43.67:1935/live/RA000036/chunklist.m3u8",
-      "type": "m3u8",
-      "desc": "亚洲流行音乐第一指标，港台新歌直击",
+      "name": "中广流行网 (i Like Radio FM103.3)",
+      "url": "https://n03.rcs.revma.com/aw9uqyxy2tzuv",
+      "type": "aac",
+      "desc": "台湾华语流行音乐主力频道，热歌与音乐榜单",
       "badge": "流行榜",
       "id": "d_m_19"
     },
@@ -403,16 +403,16 @@
       "id": "d_m_20"
     },
     {
-      "name": "台湾音乐广播电台 (好音乐好心情)",
-      "url": "http://202.39.43.67:1935/live/RA000080/chunklist.m3u8",
+      "name": "佳音经典音乐网 (台湾古典与轻音乐)",
+      "url": "https://stream.ginnet.cloud/live0119lo-p4rb/_definst_/classic/playlist.m3u8",
       "type": "m3u8",
-      "desc": "清爽悠闲的民谣、流行与轻快节奏",
+      "desc": "轻柔舒缓的古典音乐与轻音乐，全天候陪伴",
       "badge": "轻音乐",
       "id": "d_m_21"
     },
     {
       "name": "香港电台第二台 (RTHK 2 流行音乐)",
-      "url": "https://stm.rthk.hk/radio2",
+      "url": "https://rthkradio2-live.akamaized.net/hls/live/2040078/radio2/master.m3u8",
       "type": "m3u8",
       "desc": "香港中文金曲与粤语流行风向标",
       "badge": "香港",
@@ -420,72 +420,72 @@
     },
     {
       "name": "香港电台第四台 (RTHK 4 纯正古典乐)",
-      "url": "https://stm.rthk.hk/radio4",
+      "url": "https://rthkradio4-live.akamaized.net/hls/live/2040080/radio4/master.m3u8",
       "type": "m3u8",
       "desc": "香港唯一全天候高雅古典室内乐",
       "badge": "香港",
       "id": "d_m_23"
     },
     {
-      "name": "商业电台 903 叱咤903 (华语流行)",
-      "url": "https://stream.crhk.com.hk/903",
-      "type": "m3u8",
-      "desc": "年轻潮人音乐标杆、叱咤乐坛榜",
+      "name": "华语 HITS (华语流行金曲台)",
+      "url": "https://das-edge14-live365-dal02.cdnstream.com/a57743_2",
+      "type": "aac",
+      "desc": "香港及华语地区热播流行金曲 24 小时轮播",
       "badge": "香港",
       "id": "d_m_24"
     },
     {
-      "name": "新城劲爆音乐台 (Metro Music)",
-      "url": "https://stream.metroradio.com.hk/998",
+      "name": "新城采讯台 (AM1044 香港资讯音乐)",
+      "url": "https://1946218710.rsc.cdn77.org/1946218710/index.m3u8",
       "type": "m3u8",
-      "desc": "新城劲爆颁奖礼主擂台、热歌榜",
+      "desc": "香港新城广播采讯台，资讯与音乐综合频道",
       "badge": "香港",
       "id": "d_m_25"
     },
     {
-      "name": "Billboard Radio China (香港频道)",
-      "url": "https://stream.billboardradiochina.com/live/hot100.mp3",
+      "name": "AsiaFM 亚洲经典台 (华语经典音乐)",
+      "url": "https://lhttp-hw.qtfm.cn/live/5021912/64k.mp3",
       "type": "mp3",
-      "desc": "公告牌中国区冠军单曲24小时轮播",
-      "badge": "香港",
+      "desc": "跨越年代的华语经典金曲与怀旧音乐",
+      "badge": "怀旧台",
       "id": "d_m_26"
     },
     {
-      "name": "台北爱乐电台 (Philharmonic FM99.7)",
-      "url": "https://stream.e-classical.com.tw/live/classical.mp3",
+      "name": "台中古典音乐台 (Classical FM97.7)",
+      "url": "http://test.taiwan-radio.tw:8000/TC.FM97.7",
       "type": "mp3",
-      "desc": "全台湾最知名高品位古典交响音乐台",
-      "badge": "台湾",
+      "desc": "好家庭广播旗下古典音乐台，优雅交响与室内乐",
+      "badge": "古典乐",
       "id": "d_m_27"
     },
     {
-      "name": "Hit FM 联播网 (台北之音 流行榜)",
-      "url": "https://stream.hitfm.com.tw/live/hitoradio.mp3",
+      "name": "城市广播网 (City FM92.9 台湾流行)",
+      "url": "http://fm929.cityfm.tw:8080/929.mp3",
       "type": "mp3",
-      "desc": "Hito中文流行排行榜发源地，星光璀璨",
-      "badge": "台湾",
+      "desc": "台湾城市广播网流行音乐频道，热歌与生活资讯",
+      "badge": "流行榜",
       "id": "d_m_28"
     },
     {
       "name": "飞碟电台 (UFO Network FM92.1)",
-      "url": "https://stream.uforadio.com.tw/live/ufo.mp3",
-      "type": "mp3",
+      "url": "https://stream.rcs.revma.com/em90w4aeewzuv",
+      "type": "aac",
       "desc": "张小燕创办，经典华语巨星与音乐专题",
       "badge": "台湾",
       "id": "d_m_29"
     },
     {
-      "name": "Kiss Radio (大众广播 发烧流行)",
-      "url": "https://stream.kiss.com.tw/live/kiss.mp3",
-      "type": "mp3",
-      "desc": "全天候动感热歌与校园排行榜",
-      "badge": "台湾",
+      "name": "中广音乐网 (iRadio FM96.3)",
+      "url": "https://n03.rcs.revma.com/ndk05tyy2tzuv",
+      "type": "aac",
+      "desc": "台湾流行音乐与经典金曲，全天候音乐陪伴",
+      "badge": "流行台",
       "id": "d_m_30"
     },
     {
       "name": "IC之音 (竹科广播 FM97.5 文艺音乐)",
-      "url": "https://stream.ic975.com/live/music.mp3",
-      "type": "mp3",
+      "url": "http://n01a-eu.rcs.revma.com/7mnq8rt7k5zuv",
+      "type": "aac",
       "desc": "新竹科学园区心心灵绿洲，爵士轻乐",
       "badge": "台湾",
       "id": "d_m_31"
@@ -534,7 +534,7 @@
     },
     {
       "name": "RFI 法国国际广播电台(中文广播)",
-      "url": "https://rfienchinois64k.ice.infomaniak.ch//rfienchinois-64.mp3",
+      "url": "https://rfienchinois64k.ice.infomaniak.ch/rfienchinois-64.mp3",
       "type": "mp3",
       "desc": "欧洲视角深度国际新闻华语观察",
       "badge": "法国大台",
@@ -582,25 +582,25 @@
     },
     {
       "name": "KEXP 90.3 FM Seattle (西雅图公共音乐文化电台)",
-      "url": "https://kexp-mp3-128.streamguys1.com/kexp128.mp3",
-      "type": "mp3",
+      "url": "https://kexp.streamguys1.com/kexp160.aac",
+      "type": "aac",
       "desc": "西雅图知名独立文化与综合艺术声音",
       "badge": "美国大台",
       "id": "f_n_12"
     },
     {
       "name": "Sveriges Radio P1 (瑞典国家公共广播综合频道)",
-      "url": "https://sverigesradio.se/topsy/direkt/srapi/132.mp3",
-      "type": "mp3",
+      "url": "https://edge1.sr.se/p1-aac-128",
+      "type": "aac",
       "desc": "北欧瑞典第一综合新闻与深度人文言论台",
       "badge": "北欧大台",
       "id": "f_n_13"
     },
     {
       "name": "Sveriges Radio P4 (瑞典公共广播地方综合生活台)",
-      "url": "https://sverigesradio.se/topsy/direkt/srapi/701.mp3",
-      "type": "mp3",
-      "desc": "瑞典最受欢迎的民生资讯与生活综合广播",
+      "url": "https://edge1.sr.se/p4sth-aac-320",
+      "type": "aac",
+      "desc": "瑞典最受欢迎的民生资讯与生活综合广播（P4 斯德哥尔摩）",
       "badge": "北欧大台",
       "id": "f_n_14"
     },
@@ -653,40 +653,40 @@
       "id": "f_n_20"
     },
     {
-      "name": "NHK Radio 1 (日本广播协会第一套新闻)",
-      "url": "https://nhkradioakr1-i.akamaihd.net/hls/live/511633/1-r1/1-r1-01.m3u8",
+      "name": "NHK World Radio Japan (NHK国际广播)",
+      "url": "https://masterpl.hls.nhkworld.jp/hls/r1/live/master.m3u8",
       "type": "m3u8",
-      "desc": "日本国家公共旗舰台，全天权威速报",
+      "desc": "日本 NHK 面向全球的英文综合广播",
       "badge": "日本",
       "id": "f_n_21"
     },
     {
-      "name": "TBS Radio 954 (东京综合广播台)",
-      "url": "https://stream.tbs.co.jp/live/tbs954.mp3",
+      "name": "FM Kahoku 78.7 (日本石川地方广播)",
+      "url": "http://radio.kahoku.net:8000/;",
       "type": "mp3",
-      "desc": "关东地区收听率冠军综合时事热话台",
+      "desc": "日本石川县地方综合广播，新闻、音乐与生活资讯",
       "badge": "日本",
       "id": "f_n_22"
     },
     {
-      "name": "KBS 1Radio (韩国国家第一新闻广播)",
-      "url": "https://kbs1r.streaming.kbs.co.kr/live/1r.m3u8",
+      "name": "TBS eFM 101.3 (首尔英语新闻台)",
+      "url": "https://cdnefm.tbs.seoul.kr/tbs/_definst_/tbs_efm_web_360.smil/chunklist.m3u8",
       "type": "m3u8",
-      "desc": "韩国大韩放送国家旗舰全时段要闻",
+      "desc": "韩国首尔英语新闻与音乐广播，面向国际听众",
       "badge": "韩国",
       "id": "f_n_23"
     },
     {
       "name": "YTN News Radio (韩国24小时全新闻台)",
-      "url": "https://live.ytnradio.kr/live/ytnfm.mp3",
-      "type": "mp3",
+      "url": "https://radiolive.ytn.co.kr/radio/_definst_/20211118_fmlive/playlist.m3u8",
+      "type": "m3u8",
       "desc": "首尔第一权威突发事件与深度政经台",
       "badge": "韩国",
       "id": "f_n_24"
     },
     {
       "name": "Arirang Radio (韩国阿里郎英文广播)",
-      "url": "https://amdlive.ctnd.com.edgesuite.net/arirang_1ch/smil:arirang_1ch.smil/playlist.m3u8",
+      "url": "https://amdlive-ch03-ctnd-com.akamaized.net/arirang_3ch/arirang_3ch_audio/chunklist_b128000.m3u8",
       "type": "m3u8",
       "desc": "韩国国际文化交流旗舰英文综合广播",
       "badge": "韩国",
@@ -694,15 +694,15 @@
     },
     {
       "name": "CNA 938 (新加坡亚洲新闻台广播频率)",
-      "url": "https://mediacorp.sg/cna938/live.m3u8",
-      "type": "m3u8",
+      "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/938NOWAAC.aac",
+      "type": "aac",
       "desc": "东南亚最具公信力商业与地缘新闻网",
       "badge": "东南亚",
       "id": "f_n_26"
     },
     {
       "name": "BFM 89.9 (马来西亚第一财经商业台)",
-      "url": "https://stream.bfm.my/live/bfm.mp3",
+      "url": "https://22253.live.streamtheworld.com/BFM_SC",
       "type": "mp3",
       "desc": "吉隆坡深度政经、商业领袖访谈台",
       "badge": "东南亚",
@@ -710,15 +710,15 @@
     },
     {
       "name": "MCOT News FM100.5 (泰国国家新闻广播)",
-      "url": "https://stream.mcot.net/fm1005",
-      "type": "mp3",
+      "url": "https://play-fm1005.mcot.net/fm1005/fm1005.m3u8",
+      "type": "m3u8",
       "desc": "曼谷与东盟区域动态全景资讯大台",
       "badge": "东南亚",
       "id": "f_n_28"
     },
     {
       "name": "Elshinta News Radio (印尼24小时新闻)",
-      "url": "https://stream.elshinta.com/live.mp3",
+      "url": "https://stream-ssl.arenastreaming.com:8000/jakarta",
       "type": "mp3",
       "desc": "雅加达最大民营新闻与交通突发专台",
       "badge": "东南亚",
@@ -726,8 +726,8 @@
     },
     {
       "name": "DZBB Super Radyo 594 (菲律宾新闻)",
-      "url": "https://stream.gmanetwork.com/dzbb.mp3",
-      "type": "mp3",
+      "url": "https://gsattv.akamaized.net/live/media0/radiodzbb/Fairplay/radiodzbb.m3u8",
+      "type": "m3u8",
       "desc": "马尼拉GMA旗舰突发时事与公共调查",
       "badge": "东南亚",
       "id": "f_n_30"
@@ -776,7 +776,7 @@
     },
     {
       "name": "Hotmixradio Dance (巴黎电子舞曲)",
-      "url": "https://streamingp.shoutcast.com/HotmixRadio-Dance",
+      "url": "https://streaming.hotmixradio.com/hotmix-dance-en-mp3",
       "type": "mp3",
       "desc": "来自法国巴黎的节奏电音与Club舞曲",
       "badge": "电音舞曲",
@@ -920,57 +920,57 @@
     },
     {
       "name": "Big B Radio - KPOP (首尔流行韩流台)",
-      "url": "https://stream.bigbradio.com/kpop.mp3",
+      "url": "https://antares.dribbcast.com/proxy/kpop?mp=/s",
       "type": "mp3",
       "desc": "防弹少年团、BLACKPINK等顶流K-Pop热单",
       "badge": "韩国",
       "id": "f_m_24"
     },
     {
-      "name": "KBS Cool FM (韩国首尔动感流行音乐)",
-      "url": "https://kbscoolfm.streaming.kbs.co.kr/live/cool.m3u8",
+      "name": "TBS FM 95.1 (首尔动感流行音乐)",
+      "url": "https://cdnfm.tbs.seoul.kr/tbs/_definst_/tbs_fm_web_360.smil/chunklist.m3u8",
       "type": "m3u8",
-      "desc": "韩国爱豆偶像首播打歌专属流行电台",
+      "desc": "韩国首尔流行音乐台，K-Pop 与热歌榜",
       "badge": "韩国",
       "id": "f_m_25"
     },
     {
       "name": "YES 933 (新加坡顶尖华语流行音乐台)",
-      "url": "https://mediacorp.sg/yes933/live.m3u8",
-      "type": "m3u8",
+      "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/YES933AAC.aac",
+      "type": "aac",
       "desc": "新马地区收听率第一华语潮流音乐台",
       "badge": "东南亚",
       "id": "f_m_26"
     },
     {
       "name": "LOVE 972 (新加坡最爱经典老歌台)",
-      "url": "https://mediacorp.sg/love972/live.m3u8",
-      "type": "m3u8",
+      "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/LOVE972FMAAC.aac",
+      "type": "aac",
       "desc": "经典华语金曲、陪伴慢调与城市记忆",
       "badge": "东南亚",
       "id": "f_m_27"
     },
     {
-      "name": "Suriya FM (泰国芭提雅动感海滩音乐)",
-      "url": "http://stream.suriyafm.com:8000/live",
+      "name": "Cool Fahrenheit 93 (曼谷流行音乐台)",
+      "url": "https://coolism-web3rd.cdn.byteark.com/stream/1/",
       "type": "mp3",
-      "desc": "热带度假海岛电音、T-Pop 与热歌",
+      "desc": "泰国曼谷热门流行音乐与轻松旋律",
       "badge": "东南亚",
       "id": "f_m_28"
     },
     {
       "name": "Prambors FM (印尼第一年轻潮流音乐台)",
-      "url": "https://stream.pramborsfm.com/live.mp3",
-      "type": "mp3",
+      "url": "https://stream-pd-bdg.dimasalfaridzi.my.id/prambors",
+      "type": "aac",
       "desc": "雅加达Z世代热榜、欧美前沿与流行",
       "badge": "东南亚",
       "id": "f_m_29"
     },
     {
-      "name": "Monster RX 93.1 (菲律宾冠军流行榜)",
-      "url": "https://stream.monsterrx931.com/live.mp3",
-      "type": "mp3",
-      "desc": "马尼拉年度最佳电台、欧美流行打歌台",
+      "name": "Magic 89.9 (马尼拉流行音乐台)",
+      "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/LIN_MAGIC899AAC_SC",
+      "type": "aac",
+      "desc": "菲律宾马尼拉主流流行音乐台，欧美与本地热歌",
       "badge": "东南亚",
       "id": "f_m_30"
     }

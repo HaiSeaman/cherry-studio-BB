@@ -46,7 +46,8 @@ const FmRadioView: FC<FmRadioViewProps> = ({ state, stations }) => {
   }, [stations, favorites])
 
   const fm = state?.fm ?? null
-  const playing = state?.playing ?? false
+  // 播放态只看 FM 自身：主窗口正在播放本地音乐时，切到 FM 视图不应显示为播放中
+  const playing = fm?.status === 'playing'
   const volume = state?.volume ?? 80
   const VolIcon = volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2
 

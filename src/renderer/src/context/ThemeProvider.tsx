@@ -79,9 +79,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
         border: pick('--color-border'),
         text: pick('--color-text'),
         text2: pick('--color-text-2'),
-        text3: pick('--color-text-3'),
-        // 从 ref 读取最新 mode，避免 Theme_RequestPush/ThemeUpdated 回调触发时闭包过期
-        mode: themeRef.current.mode
+        text3: pick('--color-text-3')
       }
       if (tokens.primary) window.api.themeTokens.push(tokens)
     }

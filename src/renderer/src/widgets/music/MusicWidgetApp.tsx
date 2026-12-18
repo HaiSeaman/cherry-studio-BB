@@ -1,6 +1,4 @@
 import {
-  Clipboard as ClipboardIcon,
-  CloudSun,
   ExternalLink,
   Lock,
   Maximize2,
@@ -18,33 +16,26 @@ import {
 import { type FC, useEffect, useRef, useState } from 'react'
 
 import type { RadioStation } from '../../pages/music/types'
-import ClipboardView from './ClipboardView'
 import FmRadioView from './FmRadioView'
 import LocalPlayerView from './LocalPlayerView'
 import NotesView, { flushPendingDraft, TodosView } from './NotesTodosView'
 import type { WidgetPlayerState } from './protocol'
 import { emitPosition, onHostMessage, sendCmd } from './transport'
-import WeatherView from './weather/WeatherView'
 
-type View = 'weather' | 'clipboard' | 'local' | 'fm' | 'notes' | 'todos'
+type View = 'local' | 'fm' | 'notes' | 'todos'
 
 const VIEW_STORAGE_KEY = 'musicWidgetView'
-/** 天气固定在第一位（剪贴板左边） */
-const VIEWS: View[] = ['weather', 'clipboard', 'local', 'fm', 'notes', 'todos']
+const VIEWS: View[] = ['local', 'fm', 'notes', 'todos']
 const isView = (v: unknown): v is View => typeof v === 'string' && (VIEWS as string[]).includes(v)
 
 /** 各视图默认窗口内容尺寸（挂件窗口 useContentSize:true，与 setContentSize 语义一致） */
 const VIEW_DEFAULT_SIZE: Record<View, { w: number; h: number }> = {
-  weather: { w: 380, h: 470 },
-  clipboard: { w: 340, h: 460 },
   local: { w: 380, h: 220 },
   fm: { w: 380, h: 220 },
   notes: { w: 320, h: 480 },
   todos: { w: 320, h: 440 }
 }
 const VIEW_META: Record<View, { icon: React.ReactNode; title: string }> = {
-  weather: { icon: <CloudSun size={13} />, title: '天气' },
-  clipboard: { icon: <ClipboardIcon size={13} />, title: '剪贴板' },
   local: { icon: <Music2 size={13} />, title: '本地音乐' },
   fm: { icon: <Radio size={13} />, title: 'FM 电台' },
   notes: { icon: <StickyNote size={13} />, title: '便签' },
@@ -64,14 +55,12 @@ function readViewSize(v: View): { w: number; h: number } {
 }
 
 /**
- * 桌面助手挂件（音乐挂件扩展为 6 模块：天气 / 剪贴板 / 本地音乐 / FM 电台 / 便签 / 待办）。
+ * 桌面助手挂件（4 模块：本地音乐 / FM 电台 / 便签 / 待办）。
  * 轻量独立入口，无 antd/Redux/router；数据与主程序共享同一 Dexie。
- * - 天气：免费无 Key 的 Open-Meteo 接口，数据层见 ./weather/api.ts
  * - 本地/FM：纯遥控器，播放命令经主进程中转 IPC 发往主窗口 playerStore
  * - 便签/待办：Dexie 直读写，useLiveQuery 跨窗口实时双向同步
- * 便签/待办等视图始终挂载（切换仅 CSS 隐藏），保证草稿防抖与 pagehide 兜底不被卸载打断；
- * 天气视图首次切到才挂载（避免挂件启动就去 IP 定位），挂载后同样保持常驻。
- * 切换视图时按 per-view 记忆尺寸自动调整窗口（天气 380×470 / 剪贴板 340×460 ↔ 音乐 380×220）。
+ * 各视图始终挂载（切换仅 CSS 隐藏），保证草稿防抖与 pagehide 兜底不被卸载打断。
+ * 切换视图时按 per-view 记忆尺寸自动调整窗口（音乐 380×220 ↔ 便签 320×480 等）。
  */
 const MusicWidgetApp: FC = () => {
   const [pinned, setPinned] = useState(true)
@@ -83,8 +72,6 @@ const MusicWidgetApp: FC = () => {
     const v = localStorage.getItem(VIEW_STORAGE_KEY)
     return isView(v) ? v : 'local'
   })
-  // 天气面板延迟挂载：首次切到天气 tab 才创建，避免挂件一启动就去 IP 定位/上报网络请求
-  const [weatherVisited, setWeatherVisited] = useState(() => view === 'weather')
   const snapshotTimer = useRef<number>(0)
   const viewSwitchRef = useRef<HTMLDivElement | null>(null)
   const viewRef = useRef<View>(view)
@@ -112,7 +99,8 @@ const MusicWidgetApp: FC = () => {
             setState(msg.s)
             emitPosition(msg.s.position, msg.s.duration)
             // 首次快照：初始视图跟随主窗口当前播放源；此后记住用户自己的选择
-            if (localStorage.getItem(VIEW_STORAGE_KEY) == null) {
+            // （旧版本残留的 weather/clipboard 值同样视为无效，回落到主窗口当前播放源）
+            if (!isView(localStorage.getItem(VIEW_STORAGE_KEY))) {
               localStorage.setItem(VIEW_STORAGE_KEY, msg.s.source)
               setView(msg.s.source)
             }
@@ -142,7 +130,6 @@ const MusicWidgetApp: FC = () => {
 
   const switchView = (v: View) => {
     setView(v)
-    if (v === 'weather') setWeatherVisited(true)
     localStorage.setItem(VIEW_STORAGE_KEY, v)
     // 切换视图 → 应用该视图记忆的窗口尺寸
     const s = readViewSize(v)
@@ -245,10 +232,6 @@ const MusicWidgetApp: FC = () => {
       </header>
 
       <main className="body">
-        <div className={`view-panel ${view === 'weather' ? '' : 'hidden'}`}>{weatherVisited && <WeatherView />}</div>
-        <div className={`view-panel ${view === 'clipboard' ? '' : 'hidden'}`}>
-          <ClipboardView />
-        </div>
         <div className={`view-panel ${view === 'local' ? '' : 'hidden'}`}>
           {!connected ? <Disconnected /> : <LocalPlayerView state={state} />}
         </div>

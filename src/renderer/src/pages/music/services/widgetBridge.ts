@@ -137,6 +137,11 @@ export function handleWidgetMessage(msg: WidgetMsg): void {
           break
       }
       break
+    case 'widget:closed':
+      // 挂件窗口销毁：停止进度定时器，避免向已关闭窗口持续 IPC 广播
+      widgetConnected = false
+      ensureTicker(false)
+      break
     // update / pos 是主窗口 → 挂件方向，忽略
     default:
       break

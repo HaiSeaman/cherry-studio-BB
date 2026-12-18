@@ -161,6 +161,11 @@ class WidgetWindowController {
     this.win.on('closed', () => {
       this.win = null
       this.shown = false
+      // 通知主窗口渲染层挂件已销毁，停止状态广播与进度定时器
+      const main = windowService.getMainWindow()
+      if (main && !main.isDestroyed()) {
+        main.webContents.send(IpcChannel.MusicWidget_OnMsg, { t: 'widget:closed' })
+      }
     })
 
     if (is.dev && process.env['ELECTRON_RENDERER_URL']) {

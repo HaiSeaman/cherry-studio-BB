@@ -35,7 +35,6 @@ import fontList from 'font-list'
 import appService from './services/AppService'
 import automationService from './services/AutomationService'
 import BackupManager from './services/BackupManager'
-import { clipboardService } from './services/ClipboardService'
 import { configManager } from './services/ConfigManager'
 import DxtService from './services/DxtService'
 import { ExportService } from './services/ExportService'
@@ -727,19 +726,6 @@ export async function registerIpc(mainWindow: BrowserWindow, app: Electron.App) 
   })
   ipcMain.handle(IpcChannel.Theme_RequestCachedTokens, () => windowService.getWidgetThemeTokens())
 
-  // 剪贴板挂件：历史所有权在主进程 ClipboardService，挂件端纯展示
-  ipcMain.handle(IpcChannel.Clipboard_GetHistory, () => clipboardService.getHistory())
-  ipcMain.handle(IpcChannel.Clipboard_CopyItem, (_, id: string) => clipboardService.copyItem(id))
-  ipcMain.handle(IpcChannel.Clipboard_SetPinned, (_, id: string, pinned: boolean) =>
-    clipboardService.setPinned(id, pinned)
-  )
-  ipcMain.handle(IpcChannel.Clipboard_SetFav, (_, id: string, fav: boolean) => clipboardService.setFav(id, fav))
-  ipcMain.handle(IpcChannel.Clipboard_DeleteItem, (_, id: string) => clipboardService.deleteItem(id))
-  ipcMain.handle(IpcChannel.Clipboard_ClearUnfav, () => clipboardService.clearUnfav())
-  ipcMain.handle(IpcChannel.Clipboard_GetLimits, () => clipboardService.getLimits())
-  ipcMain.handle(IpcChannel.Clipboard_SetLimits, (_, maxItems: number, maxDays: number) =>
-    clipboardService.setLimits(maxItems, maxDays)
-  )
   ipcMain.handle(IpcChannel.MiniWindow_ConsumeScreenshot, () => screenshotService.consumePendingScreenshot())
   ipcMain.handle(IpcChannel.MiniWindow_ReadClipboardImage, () => {
     const image = clipboard.readImage()

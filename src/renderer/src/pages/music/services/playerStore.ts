@@ -493,6 +493,8 @@ export class PlayerStore {
       })
       this.fmWatchdog = setTimeout(() => {
         this.fmWatchdog = null
+        // 超时仍未进入 playing：与 fmPlay 超时路径一致，先暂停引擎避免残留连接/缓冲
+        this.engine.pause()
         this.fmHandleStreamError()
       }, PLAY_TIMEOUT_MS)
       return

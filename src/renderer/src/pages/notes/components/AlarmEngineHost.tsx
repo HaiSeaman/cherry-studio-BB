@@ -1,8 +1,10 @@
 import { db } from '@renderer/databases'
+import { useAppSelector } from '@renderer/store'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { type FC } from 'react'
+import { type FC, useEffect } from 'react'
 
 import { useAlarmEngine } from '../services/alarmScheduler'
+import { alarmSounds } from '../services/alarmSounds'
 import { AlarmRingingBanner } from './AlarmRingingBanner'
 
 /**
@@ -14,7 +16,19 @@ import { AlarmRingingBanner } from './AlarmRingingBanner'
  */
 const AlarmEngineHost: FC = () => {
   const alarms = useLiveQuery(async () => (await db.hub_alarms.toArray()) ?? [], [], [])
+  const alarmVolume = useAppSelector((s) => s.hubSettings.alarmVolume)
+  const customSounds = useAppSelector((s) => s.hubSettings.customSounds)
   const { ringing, stopRinging } = useAlarmEngine(alarms ?? [])
+
+  // 应用启动即恢复闹钟音量与自定义声音缓存：未进入便签页时闹钟同样按用户设置响铃
+  useEffect(() => {
+    alarmSounds.setVolume(alarmVolume)
+  }, [alarmVolume])
+
+  useEffect(() => {
+    void alarmSounds.ensureCustomBuffers(customSounds)
+  }, [customSounds])
+
   return <AlarmRingingBanner ringing={ringing} onStop={stopRinging} />
 }
 

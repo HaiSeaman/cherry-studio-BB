@@ -1,4 +1,5 @@
 import { db } from '@renderer/databases'
+import { bumpActivity } from '@renderer/pages/notes/services/hubHelpers'
 import type { HubTodo } from '@renderer/pages/notes/types'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Plus, Trash2 } from 'lucide-react'
@@ -14,7 +15,12 @@ const pendingDraft: { id: number; content: string } = { id: 0, content: '' }
 export async function flushPendingDraft(): Promise<void> {
   if (pendingDraft.id) {
     const { id, content } = pendingDraft
-    await db.hub_notes.update(id, { content, updatedAt: Date.now() }).catch(() => {})
+    await db.hub_notes
+      .update(id, { content, updatedAt: Date.now() })
+      .then(() => {
+        if (pendingDraft.id === id && pendingDraft.content === content) pendingDraft.id = 0
+      })
+      .catch(() => {})
   }
 }
 
@@ -56,10 +62,11 @@ const NotesView: FC = () => {
     pendingDraft.content = draft
     const t = window.setTimeout(() => {
       void db.hub_notes.update(id, { content: draft, updatedAt: Date.now() }).then(() => {
-        setDirty(false)
-        // 防抖落库成功后，若已是最新版本则清空待保存标记（避免关闭时误写旧草稿）
+        // 仅在本次草稿仍是最新版本时清空待保存标记并置为已保存：
+        // 若落库期间用户又输入了新内容，不能把 dirty 清掉（否则新草稿的定时器被取消导致丢字）
         if (pendingDraft.id === id && pendingDraft.content === draft) {
           pendingDraft.id = 0
+          setDirty(false)
         }
       })
     }, 500)
@@ -71,13 +78,14 @@ const NotesView: FC = () => {
     const flush = () => {
       if (pendingDraft.id) void flushPendingDraft()
     }
-    window.addEventListener('pagehide', flush)
-    document.addEventListener('visibilitychange', () => {
+    const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') flush()
-    })
+    }
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       window.removeEventListener('pagehide', flush)
-      document.removeEventListener('visibilitychange', flush)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [])
 
@@ -100,7 +108,7 @@ const NotesView: FC = () => {
 
   const removeNote = async () => {
     if (current?.id == null) return
-    if (pendingDraft.id === current.id) pendingDraft.id = 0 // 删除的不是待保存便签时，清理避免关闭时写回
+    if (pendingDraft.id === current.id) pendingDraft.id = 0 // 删除的正是待保存便签时清理标记，避免关闭时把草稿写回已删除便签
     await db.hub_notes.update(current.id, { status: 'trashed', trashedAt: Date.now() })
     setNoteId(null)
   }
@@ -183,16 +191,8 @@ const TodosView: FC = () => {
       updatedAt: Date.now(),
       completedAt: done ? Date.now() : undefined
     })
-    // 未完成→完成计入热力图（与主程序 TodoPanel 同步维护）
-    if (done && !t.done) {
-      const d = new Date()
-      const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-      await db.transaction('rw', db.hub_activity, async () => {
-        const row = await db.hub_activity.get(date)
-        if (row) await db.hub_activity.update(date, { todo: row.todo + 1 })
-        else await db.hub_activity.add({ date, note: 0, todo: 1 })
-      })
-    }
+    // 未完成→完成计入热力图（与主程序 TodoPanel 共用同一实现）
+    if (done && !t.done) await bumpActivity('todo')
   }
 
   return (

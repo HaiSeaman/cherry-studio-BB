@@ -20,17 +20,7 @@ const SoundPicker: FC<{ value: string; onChange: (v: string) => void }> = ({ val
 
   // 预解码缓存所有自定义声音（文件读取失败/解码失败静默跳过，响铃时回退默认）
   useEffect(() => {
-    for (const s of customSounds) {
-      if (alarmSounds.hasCustomBuffer(s.id)) continue
-      void window.api.music
-        .readAudioFile(s.filePath)
-        .then(async (res) => {
-          if (!res.success) return
-          const buffer = await alarmSounds.decodeCustom(res.data)
-          if (buffer) alarmSounds.setCustomBuffer(s.id, buffer)
-        })
-        .catch(() => {})
-    }
+    void alarmSounds.ensureCustomBuffers(customSounds)
   }, [customSounds])
 
   const pickCustom = async () => {
@@ -58,10 +48,15 @@ const SoundPicker: FC<{ value: string; onChange: (v: string) => void }> = ({ val
       setError('解码失败：该音频格式不受支持（请使用 MP3 / WAV / OGG / M4A / FLAC）')
       return
     }
-    const id = `cs_${Date.now()}_${Math.floor(Math.random() * 10000)}`
+    // 同一文件已添加过则复用原 id：否则 reducer 按 filePath 去重后新 id 不会入库，
+    // 选中值会指向一个未持久化的声音（重启后回退默认铃声）
+    const existing = customSounds.find((s) => s.filePath === file.path)
+    const id = existing?.id ?? `cs_${Date.now()}_${Math.floor(Math.random() * 10000)}`
     alarmSounds.setCustomBuffer(id, buffer)
-    const name = file.origin_name.replace(/\.[^.]+$/, '').slice(0, 40) || '自定义声音'
-    dispatch(addCustomSound({ id, name, filePath: file.path }))
+    if (!existing) {
+      const name = file.origin_name.replace(/\.[^.]+$/, '').slice(0, 40) || '自定义声音'
+      dispatch(addCustomSound({ id, name, filePath: file.path }))
+    }
     onChange(`custom:${id}`)
     alarmSounds.preview(`custom:${id}`)
   }
