@@ -17,8 +17,8 @@ const SNAPSHOT_MAX_UNLOCKED = 50
 
 interface NoteEditorProps {
   note: HubNote | null
-  /** 切换/删除便签时通知父组件保存上一条（父组件持有 currentNoteId 变化前的落盘职责） */
-  onContentChange: (noteId: number, content: string) => void
+  /** 未落盘草稿变更通知：content 为 null 表示已落盘/切走，父组件据此清除切换兜底 */
+  onContentChange: (noteId: number, content: string | null) => void
 }
 
 /** 便签编辑器：500ms 防抖自动保存 + 活跃度埋点 + 历史快照 + Markdown 预览 + 一键转长图 */
@@ -58,6 +58,7 @@ const NoteEditor: FC<NoteEditorProps> = ({ note, onContentChange }) => {
     if (pending) {
       pendingSaveRef.current = null
       void db.hub_notes.update(pending.id, { content: pending.value, updatedAt: Date.now() })
+      onContentChange(pending.id, null)
     }
     setText(note?.content ?? '')
     textRef.current = note?.content ?? ''
@@ -79,6 +80,15 @@ const NoteEditor: FC<NoteEditorProps> = ({ note, onContentChange }) => {
       lastSnapshotRef.current = { noteId: null, ts: 0, content: '' }
     }
   }, [note?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 跨窗口同步：同一便签被其它窗口（如桌面助手挂件）修改时，在本地没有未落盘草稿的情况下跟随外部内容
+  useEffect(() => {
+    if (note?.id == null || note.id !== noteIdRef.current) return
+    if (pendingSaveRef.current || saveTimer.current) return
+    if (note.content === textRef.current) return
+    setText(note.content)
+    textRef.current = note.content
+  }, [note?.id, note?.content])
 
   const takeSnapshot = useCallback(async (noteId: number, content: string) => {
     const last = lastSnapshotRef.current
@@ -125,8 +135,8 @@ const NoteEditor: FC<NoteEditorProps> = ({ note, onContentChange }) => {
       const pending = pendingSaveRef.current
       if (pending?.id === scheduledId && pending.value === value) {
         pendingSaveRef.current = null
-        // 仅当本次落盘仍是最新草稿且未切走时才回写父组件，避免覆盖新便签的未落盘草稿
-        if (noteIdRef.current === scheduledId) onContentChange(scheduledId, value)
+        // 落盘完成：通知父组件清除未保存草稿兜底（避免陈旧内容在切签时覆盖外部修改）
+        if (noteIdRef.current === scheduledId) onContentChange(scheduledId, null)
       }
       await bumpActivity('note')
       await takeSnapshot(scheduledId, value)

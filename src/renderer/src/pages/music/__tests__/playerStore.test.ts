@@ -225,4 +225,44 @@ describe('PlayerStore 引擎归属互斥', () => {
     expect(store.getLocalSnapshot().currentId).toBe(2)
     expect(store.getFmSnapshot().status).toBe('idle') // onStop('fm') 复位
   })
+
+  it('FM 播放中清空本地曲库（stop）：只清本地状态，不停止电台', () => {
+    const { store, engine, dispatch } = createStore()
+    store.setTracks(TRACKS)
+    store.setStations([station('http://a/stream')])
+    store.fmPlay('http://a/stream')
+    dispatch('playing')
+
+    store.stop()
+    expect(store.getFmSnapshot().status).toBe('playing')
+    expect(engine.snapshot().owner).toBe('fm')
+    expect(engine.snapshot().url).toBe('http://a/stream')
+    expect(store.getLocalSnapshot().currentId).toBeNull()
+  })
+
+  it('FM 播放中删除本地当前曲：只清本地状态，不抢回引擎打断电台', () => {
+    const { store, engine, dispatch } = createStore()
+    store.setTracks(TRACKS)
+    store.playIndex(1)
+    dispatch('play')
+    store.setStations([station('http://a/stream')])
+    store.fmPlay('http://a/stream')
+    dispatch('playing')
+
+    store.onCurrentTrackDeleted(2, 1)
+    expect(engine.snapshot().owner).toBe('fm')
+    expect(engine.snapshot().url).toBe('http://a/stream')
+    expect(store.getFmSnapshot().status).toBe('playing')
+    expect(store.getLocalSnapshot().currentId).toBeNull()
+  })
+
+  it('单曲循环 + 收藏夹待落回：播完不原地重播非收藏曲，切回收藏池', () => {
+    const { store, dispatch } = createStore('single')
+    store.setTracks([track(1), track(2, 1)])
+    store.playIndex(0) // 非收藏曲
+    store.toggleFavoritesMode() // 激活收藏夹：当前曲非收藏 → 待落回收藏池
+    dispatch('play')
+    dispatch('ended')
+    expect(store.getLocalSnapshot().currentId).toBe(2)
+  })
 })

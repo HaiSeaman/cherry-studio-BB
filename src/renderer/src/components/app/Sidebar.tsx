@@ -13,7 +13,6 @@ import { useAppDispatch } from '@renderer/store'
 import { setSidebarIcons } from '@renderer/store/settings'
 import type { SidebarIcon } from '@renderer/types'
 import { isEmoji } from '@renderer/utils'
-import { IpcChannel } from '@shared/IpcChannel'
 import { Avatar, Tooltip } from 'antd'
 import {
   BookOpen,
@@ -63,16 +62,6 @@ const Sidebar: FC = () => {
   }
 
   const isFullscreen = useFullscreen()
-
-  // 挂件「打开主程序」按钮：唤醒主窗口并导航到效率中控台（便签页 = 效率中控台，音乐模块同页）
-  useEffect(() => {
-    const listener = () => to('/notes')
-    window.electron?.ipcRenderer.on(IpcChannel.MusicWidget_OpenMain, listener)
-    return () => {
-      window.electron?.ipcRenderer.removeListener(IpcChannel.MusicWidget_OpenMain, listener)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   return (
     <Container $isFullscreen={isFullscreen} id="app-sidebar" style={{ zIndex: minappShow ? 10000 : 0 }}>

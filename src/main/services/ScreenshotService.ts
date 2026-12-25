@@ -102,6 +102,10 @@ class ScreenshotService {
       await this.screenshots.startCapture()
     } catch (error) {
       logger.error('Failed to start screenshot capture:', error as Error)
+      // 截图启动失败时恢复被临时隐藏的快捷助手，避免窗口停在不可见的最小化态
+      if (this.wasMiniWindowVisible) {
+        windowService.showMiniWindow()
+      }
     } finally {
       this.isCapturing = false
     }

@@ -65,11 +65,15 @@ const NotesPanel: FC<{ bottomSlot?: ReactNode }> = ({ bottomSlot }) => {
 
   const currentNote = currentId != null ? (active.find((n) => n.id === currentId) ?? null) : null
 
+  // 编辑器未落盘的草稿（保存完成/切换便签后由 NoteEditor 通知清空，避免陈旧内容覆盖外部修改）
+  const latestContentRef = useRef<{ id: number; content: string } | null>(null)
+
   // 切换便签前落盘上一条（NoteEditor 卸载副作用只处理组件卸载场景）
   const switchNote = useCallback(async (nextId: number | null, prev: HubNote | null, latestContent?: string) => {
     if (prev && prev.id != null && latestContent != null && latestContent !== prev.content) {
       await db.hub_notes.update(prev.id, { content: latestContent, updatedAt: Date.now() })
     }
+    latestContentRef.current = null
     setCurrentId(nextId)
   }, [])
 
@@ -99,10 +103,9 @@ const NotesPanel: FC<{ bottomSlot?: ReactNode }> = ({ bottomSlot }) => {
 
   const fmtTime = (t: number) => formatDateTime(t)
 
-  // 编辑器内容变化（防抖已落盘）→ 记住最新内容供切换时兜底
-  const latestContentRef = useRef<{ id: number; content: string } | null>(null)
-  const onContentChange = (id: number, content: string) => {
-    latestContentRef.current = { id, content }
+  // 编辑器内容变化：content 为字符串表示未落盘草稿，为 null 表示已落盘/切走（清除兜底）
+  const onContentChange = (id: number, content: string | null) => {
+    latestContentRef.current = content == null ? null : { id, content }
   }
 
   /** 切换前若该便签有未落盘内容（极端时序）则补写 */

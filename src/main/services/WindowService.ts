@@ -55,19 +55,18 @@ class WidgetWindowController {
     return this.win && !this.win.isDestroyed() ? this.win : null
   }
 
-  /** 是否已通过懒创建生成过窗口（首次点击后置位，用于幂等 show） */
-  private shown = false
+  /** 页面是否已完成首帧渲染（ready-to-show）；未就绪时 show() 交给内部回调，避免白窗闪烁 */
+  private ready = false
 
   show(): void {
     const win = this.get()
     if (win) {
       // 已存在：若界面已在加载（未 ready-to-show），交给其内部回调 show，避免提前显示白窗闪烁
-      if (!win.isVisible() && this.shown) {
+      if (!win.isVisible() && this.ready) {
         win.show()
       }
       return
     }
-    this.shown = true
     this.create()
   }
 
@@ -94,28 +93,19 @@ class WidgetWindowController {
     this.get()?.setResizable(!locked)
   }
 
-  /** 切换视图时按 per-view 记忆尺寸调整窗口内容区（useContentSize:true，语义一致）；
-   * 最大化状态下先还原（§7.3：避免系统最大化态与 per-view 尺寸互相污染） */
+  /** 切换视图时按 per-view 记忆尺寸调整窗口内容区（useContentSize:true，语义一致） */
   setSize(width: number, height: number): void {
-    const win = this.get()
-    if (!win) return
-    if (win.isMaximized()) win.unmaximize()
-    win.setContentSize(width, height)
-  }
-
-  /** 顶栏"最大化"按钮：系统 maximize/unmaximize 切换（自动铺满工作区并记忆还原位置） */
-  toggleMaximize(): void {
-    const win = this.get()
-    if (!win) return
-    if (win.isMaximized()) win.unmaximize()
-    else win.maximize()
+    this.get()?.setContentSize(width, height)
   }
 
   private create(): BrowserWindow {
     const state = windowStateKeeper({
       defaultWidth: this.cfg.defaultWidth,
       defaultHeight: this.cfg.defaultHeight,
-      file: this.cfg.stateFile
+      file: this.cfg.stateFile,
+      // 挂件已移除"最大化"按钮且 maximizable:false：禁止从旧状态文件恢复最大化态，避免窗口卡死在最大化
+      maximize: false,
+      fullScreen: false
     })
 
     this.win = new BrowserWindow({
@@ -133,8 +123,7 @@ class WidgetWindowController {
       skipTaskbar: true,
       resizable: true,
       minimizable: false,
-      // 顶栏"最大化"按钮需要系统 maximize/unmaximize（自动铺满工作区并记忆还原位置）
-      maximizable: true,
+      maximizable: false,
       fullscreenable: false,
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
@@ -150,6 +139,7 @@ class WidgetWindowController {
     // 挂件应常驻所有工作区并覆盖全屏应用/游戏，与 miniWindow 一致
     this.win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
     this.win.on('ready-to-show', () => {
+      this.ready = true
       this.win?.show()
       // 先把主进程缓存的最新主题 token 直接发给挂件（不依赖主窗口推送时机，
       // 避免主窗口在后台 rAF 被节流时挂件收不到主题、一直显示默认绿色）
@@ -160,7 +150,7 @@ class WidgetWindowController {
     })
     this.win.on('closed', () => {
       this.win = null
-      this.shown = false
+      this.ready = false
       // 通知主窗口渲染层挂件已销毁，停止状态广播与进度定时器
       const main = windowService.getMainWindow()
       if (main && !main.isDestroyed()) {
@@ -874,11 +864,6 @@ export class WindowService {
 
   public toggleMusicWidget(): void {
     this.musicWidget.toggle()
-  }
-
-  /** 顶栏"最大化"按钮：系统 maximize/unmaximize 切换 */
-  public toggleMusicWidgetMaximize(): void {
-    this.musicWidget.toggleMaximize()
   }
 
   public closeMusicWidget(): void {

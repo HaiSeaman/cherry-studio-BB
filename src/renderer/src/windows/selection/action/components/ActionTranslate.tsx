@@ -304,7 +304,6 @@ const ActionTranslate: FC<Props> = ({ action, scrollToBottom }) => {
   )
 
   const handlePause = () => {
-    // FIXME: It doesn't work because abort signal is not set.
     logger.silly('Try to pause: ', { id: askId.current })
     if (askId.current) {
       abortCompletion(askId.current)

@@ -700,14 +700,7 @@ export async function registerIpc(mainWindow: BrowserWindow, app: Electron.App) 
   ipcMain.handle(IpcChannel.MusicWidget_SetSize, (_, width: number, height: number) =>
     windowService.setMusicWidgetSize(width, height)
   )
-  ipcMain.handle(IpcChannel.MusicWidget_ToggleMaximize, () => windowService.toggleMusicWidgetMaximize())
-  ipcMain.handle(IpcChannel.MusicWidget_IsMaximized, () => windowService.getMusicWidget()?.isMaximized() ?? false)
   ipcMain.handle(IpcChannel.MusicWidget_IsVisible, () => windowService.getMusicWidget()?.isVisible() ?? false)
-  ipcMain.handle(IpcChannel.MusicWidget_OpenMain, () => {
-    windowService.showMainWindow()
-    // 主窗口渲染层（Sidebar）监听同名事件并导航到 /notes（效率中控台音乐模块）
-    windowService.getMainWindow()?.webContents.send(IpcChannel.MusicWidget_OpenMain)
-  })
 
   // 音乐挂件 ↔ 主窗口消息桥（主进程纯中转；挂件关闭时静默丢弃）
   ipcMain.on(IpcChannel.MusicWidget_MsgFromWidget, (_event, msg: unknown) => {

@@ -81,7 +81,6 @@ export enum IpcChannel {
   MusicWidget_SetLock = 'music-widget:set-lock',
   MusicWidget_SetSize = 'music-widget:set-size',
   MusicWidget_IsVisible = 'music-widget:is-visible',
-  MusicWidget_OpenMain = 'music-widget:open-main',
   // 挂件 ↔ 主窗口消息桥（主进程中转，替代 BroadcastChannel）
   MusicWidget_MsgFromWidget = 'music-widget:msg-from-widget',
   MusicWidget_MsgToWidget = 'music-widget:msg-to-widget',
@@ -92,9 +91,6 @@ export enum IpcChannel {
   Theme_RequestPush = 'theme:request-push',
   /** 挂件端主动拉取主进程缓存的最新主题 token（应用启动即跟随，不依赖主窗口推送时机） */
   Theme_RequestCachedTokens = 'theme:request-cached-tokens',
-  /** 挂件窗口最大化切换（无边框窗口无系统标题栏，由顶栏按钮触发） */
-  MusicWidget_ToggleMaximize = 'music-widget:toggle-maximize',
-  MusicWidget_IsMaximized = 'music-widget:is-maximized',
 
   // Mcp
   Mcp_AddServer = 'mcp:add-server',

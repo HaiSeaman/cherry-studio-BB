@@ -59,13 +59,20 @@ const TodoPanel: FC = () => {
 
   const toggleTodo = async (t: HubTodo) => {
     if (t.id == null) return
-    const done = !t.done
-    await db.hub_todos.update(t.id, {
-      done,
-      updatedAt: Date.now(),
-      completedAt: done ? Date.now() : undefined
+    const id = t.id
+    // 事务内读取最新状态再切换：快速连点同一行不会都基于旧状态算出相同结果（且重复计活跃度）
+    const becameDone = await db.transaction('rw', db.hub_todos, async () => {
+      const row = await db.hub_todos.get(id)
+      if (!row) return false
+      const done = !row.done
+      await db.hub_todos.update(id, {
+        done,
+        updatedAt: Date.now(),
+        completedAt: done ? Date.now() : undefined
+      })
+      return done && !row.done
     })
-    if (done && !t.done) await bumpActivity('todo') // 仅 未完成→完成 计入热力图
+    if (becameDone) await bumpActivity('todo') // 仅 未完成→完成 计入热力图
   }
 
   const archiveTodo = async (t: HubTodo) => {
@@ -168,7 +175,11 @@ const TodoPanel: FC = () => {
         open={trashOpen}
         title="待办垃圾桶"
         emptyHint="垃圾桶是空的"
-        items={trashItems.map((t) => ({ id: t.id!, preview: previewText(t.text, 60), time: t.trashedAt ?? t.updatedAt }))}
+        items={trashItems.map((t) => ({
+          id: t.id!,
+          preview: previewText(t.text, 60),
+          time: t.trashedAt ?? t.updatedAt
+        }))}
         onClose={() => setTrashOpen(false)}
         onRestore={(id) => void db.hub_todos.update(id, { status: 'active', trashedAt: undefined })}
         onDelete={(id) => void db.hub_todos.delete(id)}

@@ -285,12 +285,7 @@ const api = {
     /** 切换视图时按 per-view 记忆尺寸调整窗口内容区 */
     setSize: (width: number, height: number): Promise<void> =>
       ipcRenderer.invoke(IpcChannel.MusicWidget_SetSize, width, height),
-    /** 最大化/还原切换（无边框窗口，顶栏按钮触发） */
-    toggleMaximize: (): Promise<void> => ipcRenderer.invoke(IpcChannel.MusicWidget_ToggleMaximize),
-    /** 当前是否处于最大化（顶栏按钮图标状态） */
-    isMaximized: (): Promise<boolean> => ipcRenderer.invoke(IpcChannel.MusicWidget_IsMaximized),
     isVisible: (): Promise<boolean> => ipcRenderer.invoke(IpcChannel.MusicWidget_IsVisible),
-    openMain: (): Promise<void> => ipcRenderer.invoke(IpcChannel.MusicWidget_OpenMain),
     // ---- 播放状态/命令消息桥（主进程中转） ----
     /** 挂件窗口调用：消息送往主窗口渲染层 */
     postToHost: (msg: unknown): void => {

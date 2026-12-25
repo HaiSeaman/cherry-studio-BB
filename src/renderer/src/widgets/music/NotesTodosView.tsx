@@ -185,14 +185,21 @@ const TodosView: FC = () => {
 
   const toggleTodo = async (t: HubTodo) => {
     if (t.id == null) return
-    const done = !t.done
-    await db.hub_todos.update(t.id, {
-      done,
-      updatedAt: Date.now(),
-      completedAt: done ? Date.now() : undefined
+    const id = t.id
+    // 事务内读取最新状态再切换：快速连点同一行不会都基于旧状态算出相同结果（且重复计活跃度）
+    const becameDone = await db.transaction('rw', db.hub_todos, async () => {
+      const row = await db.hub_todos.get(id)
+      if (!row) return false
+      const done = !row.done
+      await db.hub_todos.update(id, {
+        done,
+        updatedAt: Date.now(),
+        completedAt: done ? Date.now() : undefined
+      })
+      return done && !row.done
     })
     // 未完成→完成计入热力图（与主程序 TodoPanel 共用同一实现）
-    if (done && !t.done) await bumpActivity('todo')
+    if (becameDone) await bumpActivity('todo')
   }
 
   return (

@@ -92,6 +92,21 @@ export function handleWidgetMessage(msg: WidgetMsg): void {
       // 快照时同步应用持久化音量到引擎（音乐页从未打开时 VolumeControl 未挂载的场景）
       widgetConnected = true
       audioEngine.setVolume(store.getState().musicSettings.volume)
+      // 挂件 FM 网格（自定义 + 收藏）兜底同步给 playerStore：主窗口未打开过音乐页时，
+      // 电台错误自动切台/连续失败计数也需要非空电台列表
+      void db.radio_favorites
+        .toArray()
+        .then((favorites) => {
+          const custom = store.getState().musicSettings.customStations
+          const seen = new Set<string>()
+          const merged = [...custom, ...favorites].filter((st) => {
+            if (seen.has(st.url)) return false
+            seen.add(st.url)
+            return true
+          })
+          playerStore.setStationsIfEmpty(merged)
+        })
+        .catch(() => {})
       const s = buildState()
       ensureTicker(s.playing)
       send({ t: 'snapshot', s, stations: store.getState().musicSettings.customStations })

@@ -1,18 +1,4 @@
-import {
-  ExternalLink,
-  Lock,
-  Maximize2,
-  Minimize2,
-  Minus,
-  Music2,
-  Pin,
-  PinOff,
-  Radio,
-  SquareCheckBig,
-  StickyNote,
-  Unlock,
-  X
-} from 'lucide-react'
+import { Lock, Minus, Music2, Pin, PinOff, Radio, SquareCheckBig, StickyNote, Unlock, X } from 'lucide-react'
 import { type FC, useEffect, useRef, useState } from 'react'
 
 import type { RadioStation } from '../../pages/music/types'
@@ -66,13 +52,13 @@ const MusicWidgetApp: FC = () => {
   const [pinned, setPinned] = useState(true)
   const [locked, setLocked] = useState(false)
   const [state, setState] = useState<WidgetPlayerState | null>(null)
-  const [connected, setConnected] = useState(false)
+  // null=等待首次快照（不显示错误占位，避免挂件打开瞬间闪一下"未连接主程序"）
+  const [connected, setConnected] = useState<boolean | null>(null)
   const [stations, setStations] = useState<RadioStation[]>([])
   const [view, setView] = useState<View>(() => {
     const v = localStorage.getItem(VIEW_STORAGE_KEY)
     return isView(v) ? v : 'local'
   })
-  const snapshotTimer = useRef<number>(0)
   const viewSwitchRef = useRef<HTMLDivElement | null>(null)
   const viewRef = useRef<View>(view)
   // 程序化 setSize 时间戳：resize 回存时忽略其引发的事件，避免把默认尺寸回写覆盖用户手动调整
@@ -80,20 +66,27 @@ const MusicWidgetApp: FC = () => {
 
   viewRef.current = view
 
-  // 挂载即请求快照；2s 无应答显示"未连接主程序"占位（主窗口渲染进程不可达的边界场景）
+  // 挂载即请求快照；未连接时每 2s 自动重试（覆盖开机自启挂件先于主窗口就绪、
+  // 主窗口渲染进程重载等场景）；2s 内无应答才显示"未连接主程序"占位
   useEffect(() => {
+    if (connected === true) return
     sendCmd({ t: 'snapshot:req' })
-    snapshotTimer.current = window.setTimeout(() => setConnected(false), 2000)
-    return () => window.clearTimeout(snapshotTimer.current)
-  }, [])
+    const retry = window.setInterval(() => sendCmd({ t: 'snapshot:req' }), 2000)
+    const timeout = window.setTimeout(() => {
+      setConnected((prev) => (prev === null ? false : prev))
+    }, 2000)
+    return () => {
+      window.clearInterval(retry)
+      window.clearTimeout(timeout)
+    }
+  }, [connected])
 
   useEffect(
     () =>
       onHostMessage((msg) => {
         switch (msg.t) {
           case 'snapshot':
-            // 收到快照即表明主进程可达：取消 2s 超时，避免挂件打开后永远"假未连接"
-            window.clearTimeout(snapshotTimer.current)
+            // 收到快照即表明主进程可达
             setConnected(true)
             setStations(msg.stations)
             setState(msg.s)
@@ -106,7 +99,6 @@ const MusicWidgetApp: FC = () => {
             }
             break
           case 'update':
-            window.clearTimeout(snapshotTimer.current)
             setConnected(true)
             setState(msg.s)
             emitPosition(msg.s.position, msg.s.duration)
@@ -121,13 +113,6 @@ const MusicWidgetApp: FC = () => {
     []
   )
 
-  // 最大化状态：按钮点击后 / 切视图触发还原（主进程 setSize 守卫）后都向主进程回查，避免图标漂移
-  const [maximized, setMaximized] = useState(false)
-  const syncMaximized = () => void window.api.musicWidget.isMaximized().then(setMaximized)
-  const toggleMaximize = () => {
-    void window.api.musicWidget.toggleMaximize().then(syncMaximized)
-  }
-
   const switchView = (v: View) => {
     setView(v)
     localStorage.setItem(VIEW_STORAGE_KEY, v)
@@ -135,7 +120,6 @@ const MusicWidgetApp: FC = () => {
     const s = readViewSize(v)
     lastAutoResize.current = Date.now()
     void window.api.musicWidget.setSize(Math.round(s.w), Math.round(s.h))
-    syncMaximized()
   }
 
   // 窄窗口下 tab 可能横向滚动，切换后把当前按钮滚进可见区，避免选中项看不见
@@ -194,13 +178,6 @@ const MusicWidgetApp: FC = () => {
         <div className="btns">
           <button
             type="button"
-            title={maximized ? '还原' : '最大化'}
-            className={maximized ? 'active' : ''}
-            onClick={toggleMaximize}>
-            {maximized ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-          </button>
-          <button
-            type="button"
             title={pinned ? '取消置顶' : '置顶'}
             className={pinned ? 'active' : ''}
             onClick={() => {
@@ -219,9 +196,6 @@ const MusicWidgetApp: FC = () => {
             }}>
             {locked ? <Lock size={13} /> : <Unlock size={13} />}
           </button>
-          <button type="button" title="打开主程序" onClick={() => void window.api.musicWidget.openMain()}>
-            <ExternalLink size={13} />
-          </button>
           <button type="button" title="最小化" onClick={() => void window.api.musicWidget.toggle()}>
             <Minus size={14} />
           </button>
@@ -233,10 +207,10 @@ const MusicWidgetApp: FC = () => {
 
       <main className="body">
         <div className={`view-panel ${view === 'local' ? '' : 'hidden'}`}>
-          {!connected ? <Disconnected /> : <LocalPlayerView state={state} />}
+          {connected === false ? <Disconnected /> : <LocalPlayerView state={state} />}
         </div>
         <div className={`view-panel ${view === 'fm' ? '' : 'hidden'}`}>
-          {!connected ? <Disconnected /> : <FmRadioView state={state} stations={stations} />}
+          {connected === false ? <Disconnected /> : <FmRadioView state={state} stations={stations} />}
         </div>
         <div className={`view-panel ${view === 'notes' ? '' : 'hidden'}`}>
           <NotesView />

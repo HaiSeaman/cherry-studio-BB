@@ -83,6 +83,7 @@ import store from '@renderer/store'
 import { updateOneBlock } from '@renderer/store/messageBlock'
 import { newMessagesActions } from '@renderer/store/newMessage'
 import { cancelThrottledBlockUpdate, throttledBlockUpdate } from '@renderer/store/thunk/messageThunk'
+import { abortCompletion } from '@renderer/utils/abortController'
 import { formatErrorMessage, isAbortError } from '@renderer/utils/error'
 import { createErrorBlock, createMainTextBlock, createThinkingBlock } from '@renderer/utils/messageUtils/create'
 
@@ -511,6 +512,29 @@ describe('processMessages', () => {
       // Verify that abort errors are handled gracefully (no error callback)
       expect(mockOnError).not.toHaveBeenCalled()
       expect(mockOnFinish).not.toHaveBeenCalled()
+    })
+
+    it('应传入中止信号，且可通过 askId 中止（暂停按钮生效）', async () => {
+      let capturedSignal: AbortSignal | undefined
+      vi.mocked(fetchChatCompletion).mockImplementation(async ({ requestOptions }: any) => {
+        capturedSignal = requestOptions?.signal
+        expect(capturedSignal).toBeInstanceOf(AbortSignal)
+        expect(capturedSignal?.aborted).toBe(false)
+        // 模拟用户点击暂停：ActionGeneral / ActionTranslate 通过 abortCompletion(askId) 中断
+        abortCompletion('user-message-1')
+      })
+
+      await processMessages(
+        mockAssistant,
+        mockTopic,
+        'test prompt',
+        mockSetAskId,
+        mockOnStream,
+        mockOnFinish,
+        mockOnError
+      )
+
+      expect(capturedSignal?.aborted).toBe(true)
     })
   })
 

@@ -26,7 +26,7 @@ import type { Chunk } from '@renderer/types/chunk'
 import { ChunkType } from '@renderer/types/chunk'
 import type { FileMessageBlock, ImageMessageBlock } from '@renderer/types/newMessage'
 import { AssistantMessageStatus, MessageBlockStatus, MessageBlockType } from '@renderer/types/newMessage'
-import { abortCompletion } from '@renderer/utils/abortController'
+import { abortCompletion, addAbortController, removeAbortController } from '@renderer/utils/abortController'
 import { isAbortError } from '@renderer/utils/error'
 import { createMainTextBlock, createThinkingBlock } from '@renderer/utils/messageUtils/create'
 import { getMainTextContent } from '@renderer/utils/messageUtils/find'
@@ -337,6 +337,7 @@ const HomeWindow: FC<{ draggable?: boolean }> = ({ draggable = true }) => {
         return
       }
 
+      let abortCleanup: (() => void) | null = null
       try {
         const topicId = currentTopic.current.id
         const filesToSend = filesOverride ?? files
@@ -356,6 +357,12 @@ const HomeWindow: FC<{ draggable?: boolean }> = ({ draggable = true }) => {
 
         store.dispatch(newMessagesActions.addMessage({ topicId, message: userMessage }))
         store.dispatch(upsertManyBlocks(blocks))
+
+        // 注册中止控制器：handlePause / Esc 通过 abortCompletion(userMessage.id) 真正中断请求
+        const abortController = new AbortController()
+        const abortFn = () => abortController.abort()
+        addAbortController(userMessage.id, abortFn)
+        abortCleanup = () => removeAbortController(userMessage.id, abortFn)
 
         const assistantMessage = getAssistantMessage({
           assistant: currentAssistant,
@@ -415,7 +422,7 @@ const HomeWindow: FC<{ draggable?: boolean }> = ({ draggable = true }) => {
         await fetchChatCompletion({
           messages: modelMessages,
           assistant: newAssistant,
-          requestOptions: {},
+          requestOptions: { signal: abortController.signal },
           topicId,
           uiMessages: uiMessages,
           onChunkReceived: (chunk: Chunk) => {
@@ -531,16 +538,16 @@ const HomeWindow: FC<{ draggable?: boolean }> = ({ draggable = true }) => {
                       }
                     })
                   )
-                  store.dispatch(
-                    newMessagesActions.updateMessage({
-                      topicId,
-                      messageId: assistantMessage.id,
-                      updates: {
-                        status: isAborted ? AssistantMessageStatus.PAUSED : AssistantMessageStatus.SUCCESS
-                      }
-                    })
-                  )
                 }
+                store.dispatch(
+                  newMessagesActions.updateMessage({
+                    topicId,
+                    messageId: assistantMessage.id,
+                    updates: {
+                      status: isAborted ? AssistantMessageStatus.PAUSED : AssistantMessageStatus.ERROR
+                    }
+                  })
+                )
                 if (!isAborted) {
                   throw new Error(chunk.error.message)
                 }
@@ -573,6 +580,7 @@ const HomeWindow: FC<{ draggable?: boolean }> = ({ draggable = true }) => {
         handleError(err instanceof Error ? err : new Error('An error occurred'))
         logger.error('Error fetching result:', err as Error)
       } finally {
+        abortCleanup?.()
         setIsLoading(false)
         setIsOutputted(true)
         currentAskId.current = ''

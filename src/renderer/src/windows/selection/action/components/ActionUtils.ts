@@ -10,6 +10,7 @@ import type { Assistant, Topic } from '@renderer/types'
 import type { Chunk } from '@renderer/types/chunk'
 import { ChunkType } from '@renderer/types/chunk'
 import { AssistantMessageStatus, MessageBlockStatus } from '@renderer/types/newMessage'
+import { addAbortController, removeAbortController } from '@renderer/utils/abortController'
 import { formatErrorMessage, isAbortError } from '@renderer/utils/error'
 import { createErrorBlock, createMainTextBlock, createThinkingBlock } from '@renderer/utils/messageUtils/create'
 import { cloneDeep } from 'lodash'
@@ -27,6 +28,7 @@ export const processMessages = async (
 ) => {
   if (!assistant || !topic) return
 
+  let abortCleanup: (() => void) | null = null
   try {
     const { message: userMessage, blocks: userBlocks } = getUserMessage({
       assistant,
@@ -35,6 +37,12 @@ export const processMessages = async (
     })
 
     setAskId(userMessage.id)
+
+    // 注册中止控制器：ActionGeneral / ActionTranslate 的暂停按钮通过 abortCompletion(askId) 生效
+    const abortController = new AbortController()
+    const abortFn = () => abortController.abort()
+    addAbortController(userMessage.id, abortFn)
+    abortCleanup = () => removeAbortController(userMessage.id, abortFn)
 
     store.dispatch(newMessagesActions.addMessage({ topicId: topic.id, message: userMessage }))
     store.dispatch(upsertManyBlocks(userBlocks))
@@ -80,7 +88,7 @@ export const processMessages = async (
     await fetchChatCompletion({
       messages: modelMessages,
       assistant: newAssistant,
-      requestOptions: {},
+      requestOptions: { signal: abortController.signal },
       uiMessages: uiMessages,
       onChunkReceived: (chunk: Chunk) => {
         if (finished) {
@@ -257,5 +265,7 @@ export const processMessages = async (
     if (isAbortError(err)) return
     onError(err instanceof Error ? err : new Error('An error occurred'))
     logger.error('Error fetching result:', err as Error)
+  } finally {
+    abortCleanup?.()
   }
 }

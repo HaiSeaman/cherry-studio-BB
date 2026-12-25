@@ -50,13 +50,29 @@ const HabitManage: FC = () => {
   }
 
   const onImportFile = async (file: File) => {
+    let text: string
     try {
-      const text = await file.text()
-      const { habits, records } = await importHabitsJson(text)
-      message.success(`导入完成：${habits} 个习惯、${records} 条记录（已替换现有打卡数据）`)
+      text = await file.text()
     } catch {
-      message.error('导入失败：文件格式不正确')
+      message.error('读取文件失败，请重试')
+      return
     }
+    // 导入是整体替换式写库（不可逆），必须二次确认
+    Modal.confirm({
+      title: '导入并替换现有打卡数据？',
+      content: '导入后现有习惯与打卡记录将被文件内容整体替换，且无法撤销。',
+      okText: '替换导入',
+      okType: 'danger',
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          const { habits, records } = await importHabitsJson(text)
+          message.success(`导入完成：${habits} 个习惯、${records} 条记录（已替换现有打卡数据）`)
+        } catch {
+          message.error('导入失败：文件格式不正确')
+        }
+      }
+    })
   }
 
   return (

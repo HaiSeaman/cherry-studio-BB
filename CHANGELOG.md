@@ -5,6 +5,62 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 并遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.12.2] - 2026-12-25
+
+### 核心主题：桌面助手挂件顶栏精简 + 全仓审查修复（暂停真中止 / 便签跨窗口同步 / 音乐播放归属）
+
+**不新增依赖、不改数据库结构、不新增功能入口，用户数据完全兼容。** 本版删除桌面助手挂件顶栏无用的「最大化」与「打开主程序」两个按钮并清理对应前后端死代码，随后对挂件、音乐/FM、便签/待办、打卡、快捷助手、划词动作与截图服务做了一轮审查修复。
+
+---
+
+#### 一、桌面助手挂件顶栏精简
+
+- **删除两个按钮**：`MusicWidgetApp.tsx` 顶栏移除「最大化」与「打开主程序」按钮，同时删除最大化状态、`syncMaximized`、`toggleMaximize` 以及 `ExternalLink` / `Maximize2` / `Minimize2` 图标引用。
+- **前后端死代码清理**：`src/preload/index.ts` 删除 `musicWidget.toggleMaximize / isMaximized / openMain`；`packages/shared/IpcChannel.ts` 删除 `MusicWidget_ToggleMaximize` / `MusicWidget_IsMaximized` / `MusicWidget_OpenMain`；`src/main/ipc.ts` 删除对应 handler；`src/main/services/WindowService.ts` 删除 `WidgetWindowController.toggleMaximize()`、`toggleMusicWidgetMaximize()` 及 `setSize()` 里的 `isMaximized()/unmaximize()` 守卫；`src/renderer/src/components/app/Sidebar.tsx` 删除 `MusicWidget_OpenMain` 跳转监听与 `IpcChannel` 引用。
+- **窗口能力同步收紧**：挂件窗口 `maximizable` 改为 `false`；`windowStateKeeper` 增加 `maximize: false, fullScreen: false`，避免旧版本保存的最大化状态把已无还原按钮的挂件卡死在最大化。
+- **文档同步**：`README.md` 窗口控制说明与 `docs/wiki/03-主进程模块.md` 同步更新。
+
+#### 二、挂件窗口稳定性
+
+- **未就绪不再提前显示**：`WidgetWindowController` 用 `ready` 标志（`ready-to-show` 置位、`closed` 复位）替代原 `shown` 判断，加载期间重复 `show()` 交给首帧回调，避免白窗闪烁。
+- **未连接不再闪错误占位**：`MusicWidgetApp` 连接态改为 `boolean | null`（`null`=等待首次快照，不显示「未连接主程序」）；未连接时每 2 秒自动重试 `snapshot:req`，2 秒无应答才显示占位，覆盖开机自启挂件先于主窗口就绪与主窗口渲染进程重载场景。
+- **主题拉取容错**：`widgets/music/main.tsx` 的 `themeTokens.pullCached()` 补 `.catch()`，避免开机 IPC 尚未注册时的未处理拒绝。
+
+#### 三、快捷助手 / 划词动作：暂停真正中止请求
+
+- **快捷助手**：`windows/mini/home/HomeWindow.tsx` 发送消息时创建 `AbortController` 并通过 `addAbortController(userMessage.id, abortFn)` 注册，`fetchChatCompletion` 传入 `requestOptions: { signal }`，`finally` 里 `removeAbortController` 清理；暂停 / Esc 触发的 `abortCompletion(currentAskId.current)` 现在能真正中断流式请求。
+- **错误状态修正**：`ChunkType.ERROR` 分支改为无论是否存在块都更新消息状态，非中止错误标为 `AssistantMessageStatus.ERROR`（原实现误标 `SUCCESS`），中止保持 `PAUSED`。
+- **划词动作弹窗**：`windows/selection/action/components/ActionUtils.ts` 的 `processMessages` 同样注册中止控制器并向 `fetchChatCompletion` 传 `requestOptions.signal`，`finally` 清理；`ActionTranslate.tsx` 移除失效的 FIXME 注释。`ActionUtils.test.ts` 新增「传入中止信号且可通过 askId 中止」回归用例。
+
+#### 四、音乐 / FM 播放修复
+
+- **清空/删除本地曲目不打断电台**：`playerStore.stop()` 仅在引擎归属不是 `'fm'` 时调用 `engine.stop()`；`onCurrentTrackDeleted()` 在引擎被 FM 占用时只清理本地状态（当前曲、随机历史、待落回标记），不停止引擎也不自动续播本地曲。
+- **单曲循环 + 收藏夹待落回**：`onEnded()` 在 `pendingReturnToFavorites` 为真时不再原地重播非收藏曲，正常切回收藏池。
+- **挂件 FM 兜底电台列表**：新增 `playerStore.setStationsIfEmpty()`；`widgetBridge` 在 `snapshot:req` 时用「自定义电台 + Dexie 收藏电台」去重合并兜底注入，主窗口从未打开音乐页时自动切台与连续失败计数也能工作。
+- **回归测试**：`playerStore.test.ts` 新增 3 个用例（FM 播放中 stop 不打断电台、FM 播放中删除本地当前曲不抢回引擎、单曲循环+收藏待落回切回收藏池），音乐模块测试 7 文件 / 70 用例全部通过。
+
+#### 五、便签 / 待办 / 打卡
+
+- **便签跨窗口同步**：`NoteEditor.tsx` 新增同步 effect——同一便签被其它窗口（桌面助手挂件）修改且本地无未落盘草稿（无 pendingSave 且无定时器）时跟随外部内容，避免主窗口编辑器显示陈旧文本。
+- **陈旧草稿不再覆盖外部修改**：`NoteEditor` 的 `onContentChange` 签名改为 `(noteId, content: string | null)`（`null` 表示已落盘/切走）；防抖落盘完成与切签冲刷时通知父组件清空 `latestContentRef`；`NotesPanel.tsx` 提前声明 `latestContentRef` 并在 `switchNote` 完成后清空。
+- **待办快速连点竞态**：`TodoPanel.tsx` 与挂件 `NotesTodosView.tsx` 的 `toggleTodo` 改为 `db.transaction('rw', db.hub_todos, ...)` 内读取最新记录再切换，连点不会都基于旧状态算出相同结果或重复计入活跃度。
+- **打卡导入二次确认**：`HabitManage.tsx` 导入 JSON 前增加 `Modal.confirm` 危险操作确认（替换现有习惯与打卡记录不可逆）。
+
+#### 六、其他修复
+
+- **截图启动失败恢复快捷助手**：`ScreenshotService.startCapture()` 在 `startCapture()` 抛错时，若此前隐藏了快捷助手则调用 `windowService.showMiniWindow()` 恢复，避免窗口停在不可见的最小化态。
+- **导入顺序 lint 修复**：`src/renderer/src/config/models/__tests__/reasoning.test.ts` 按 `simple-import-sort` 自动修正导入顺序。
+
+#### 七、验证
+
+- `pnpm typecheck`：node / web / aiCore 三路全部通过。
+- `pnpm exec oxlint --deny-warnings`：全仓 1297 文件，0 警告 0 错误。
+- `pnpm test:lint`：eslint 0 错误（仅 6 条既有 react-hooks 依赖警告）。
+- `pnpm test`：**260 个测试文件 / 3933 项通过 / 8 项跳过 / 0 失败**；音乐模块 7 文件 / 70 用例。
+- Windows x64 安装版与绿色版重新打包，产物文件名自带 `1.12.2` 版本号。
+
+---
+
 ## [1.12.1] - 2026-12-19
 
 ### 核心主题：桌面助手精简 + FM 电台全量修复 + 全仓代码审查

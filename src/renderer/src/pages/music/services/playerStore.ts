@@ -165,6 +165,11 @@ export class PlayerStore {
     this.stations = stations
   }
 
+  /** 仅当当前电台列表为空时兜底注入（主窗口从未打开音乐页时，桌面挂件 FM 的自动切台/失败计数依赖此列表） */
+  setStationsIfEmpty(stations: RadioStation[]): void {
+    if (this.stations.length === 0) this.stations = stations
+  }
+
   getSource(): 'local' | 'fm' {
     return this.engine.snapshot().owner ?? (this.fm.url ? 'fm' : 'local')
   }
@@ -342,10 +347,18 @@ export class PlayerStore {
 
   /** 删除当前播放曲后接续播放原位置（prevIndex 由调用方在删除前基于旧列表捕获，规避 LiveQuery 刷新竞态） */
   onCurrentTrackDeleted = (deletedId: number, prevIndex: number): void => {
-    this.engine.stop()
-    this.patchLocal({ isPlaying: false })
     // 随机历史清掉被删曲，避免「上一首」回溯到已删除曲目
     this.shuffleHistory = this.shuffleHistory.filter((id) => id !== deletedId)
+    // 引擎正被 FM 占用（正在听电台）：只清理本地状态，不停止引擎也不自动续播本地曲，避免打断电台
+    if (this.engine.snapshot().owner === 'fm') {
+      this.pendingReturnToFavorites = false
+      if (this.local.currentId === deletedId) {
+        this.patchLocal({ currentId: null, currentTrack: null, isPlaying: false, currentTime: 0, duration: 0 })
+      }
+      return
+    }
+    this.engine.stop()
+    this.patchLocal({ isPlaying: false })
     const list = this.tracks.filter((t) => t.id !== deletedId)
     if (list.length === 0) {
       this.stop()
@@ -378,7 +391,8 @@ export class PlayerStore {
   }
 
   stop = (): void => {
-    this.engine.stop()
+    // 只停本地自己的播放：引擎被 FM 占用时（如在 FM 播放中清空本地曲库）不能把电台一起停掉
+    if (this.engine.snapshot().owner !== 'fm') this.engine.stop()
     this.patchLocal({ currentId: null, currentTrack: null, isPlaying: false, currentTime: 0, duration: 0 })
   }
 
@@ -388,7 +402,8 @@ export class PlayerStore {
 
   /** 播放结束：单曲循环原地重播，否则自动切下一首（挂在引擎上，页面卸载后依然生效） */
   private onEnded = (): void => {
-    if (this.deps.getPlayMode() === 'single' && this.local.currentId != null) {
+    // 待落回收藏池（收藏夹模式下当前曲已取消收藏）时不得原地重播非收藏曲
+    if (this.deps.getPlayMode() === 'single' && this.local.currentId != null && !this.pendingReturnToFavorites) {
       this.engine.seek(0)
       this.engine.play().catch(() => {})
       return
