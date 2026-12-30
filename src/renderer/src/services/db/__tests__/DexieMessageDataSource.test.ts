@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => {
   const order: string[] = []
 
-  const deleteFile = vi.fn(async () => {
+  const deleteFile = vi.fn(async (_id?: string, _force?: boolean) => {
     order.push('deleteFile')
   })
 
@@ -38,9 +38,16 @@ vi.mock('@renderer/databases', () => ({
   }
 }))
 
-vi.mock('@renderer/services/FileManager', () => ({
-  default: { deleteFile: h.deleteFile }
-}))
+vi.mock('@renderer/services/FileManager', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@renderer/services/FileManager')>()
+  return {
+    default: {
+      extractBlockFileIds: actual.default.extractBlockFileIds,
+      deleteFile: h.deleteFile,
+      deleteFileIds: (ids: string[]) => Promise.all(ids.map((id) => h.deleteFile(id, false)))
+    }
+  }
+})
 
 vi.mock('@renderer/store', () => ({
   default: { dispatch: vi.fn() }
@@ -104,5 +111,35 @@ describe('DexieMessageDataSource 删除消息时的文件清理', () => {
 
     expect(h.order).toEqual(['tx:start', 'tx:end'])
     expect(h.deleteFile).not.toHaveBeenCalled()
+  })
+
+  it('deleteMessages：IMAGE 块内去重不双删 files[0]，且 VIDEO 块清理 metadata.fileId', async () => {
+    h.topics.get.mockResolvedValue({
+      id: 'topic-1',
+      messages: [
+        { id: 'msg-1', blocks: ['blk-img'] },
+        { id: 'msg-2', blocks: ['blk-vid'] }
+      ]
+    })
+    stubBlocks([
+      {
+        id: 'blk-img',
+        type: 'image',
+        file: { id: 'img-1' },
+        metadata: { generatedFiles: [{ id: 'img-1' }, { id: 'img-2' }] }
+      },
+      {
+        id: 'blk-vid',
+        type: 'video',
+        metadata: { fileId: 'vid-1' }
+      }
+    ])
+
+    await new DexieMessageDataSource().deleteMessages('topic-1', ['msg-1', 'msg-2'])
+
+    expect(h.deleteFile).toHaveBeenCalledTimes(3)
+    expect(h.deleteFile).toHaveBeenCalledWith('img-1', false)
+    expect(h.deleteFile).toHaveBeenCalledWith('img-2', false)
+    expect(h.deleteFile).toHaveBeenCalledWith('vid-1', false)
   })
 })

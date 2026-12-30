@@ -24,8 +24,9 @@ export function dateKeyOf(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
 }
 
-export function alarmKey(dateKey: string, h: number, m: number, s: number): string {
-  return `${dateKey}-${h}-${m}-${s}`
+export function alarmKey(dateKey: string, h: number, m: number, s: number, id?: number): string {
+  // 附带闹钟 id，防止 90 秒窗口内同时间新建/修改的第二个闹钟被误判为已触发
+  return id != null ? `${dateKey}-${h}-${m}-${s}-${id}` : `${dateKey}-${h}-${m}-${s}`
 }
 
 /**
@@ -51,8 +52,10 @@ export function computeDueAlarms(
   for (const a of alarms) {
     if (!a.enabled) continue
     if (a.date && a.date !== todayKey) continue
-    const key = alarmKey(todayKey, a.h, a.m, a.s || 0)
-    if (a.lastTriggerKey === key) continue
+    const key = alarmKey(todayKey, a.h, a.m, a.s || 0, a.id)
+    const legacyKey = alarmKey(todayKey, a.h, a.m, a.s || 0)
+    // 兼容旧数据里未带 id 的 lastTriggerKey
+    if (a.lastTriggerKey === key || a.lastTriggerKey === legacyKey) continue
     const alarmSec = a.h * 3600 + a.m * 60 + (a.s || 0)
     if (nowSec >= alarmSec && nowSec - alarmSec <= windowSec) {
       toFire.push({ ...a, triggered: true, lastTriggerKey: key })

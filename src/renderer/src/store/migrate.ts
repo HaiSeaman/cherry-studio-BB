@@ -4,11 +4,18 @@
  * - v0 → v1 曾为老用户补「自动化」图标（v4 已随入口下线反转，不再补）
  * - v2/v3/v4 陆续下线 music / paint / automation 侧边栏入口（并入中控台与助手工作台）
  * - v5 下线 iptv（电视）入口
+ * - v6 下线 habits（打卡）入口
  */
-export const DEPRECATED_SIDEBAR_ICONS = ['music', 'paint', 'automation', 'iptv']
+export const DEPRECATED_SIDEBAR_ICONS = ['music', 'paint', 'automation', 'iptv', 'habits']
 
 export const migrate = async (state: any) => {
   if (!state) return state
+  // 清理旧版持久化工具栏里残留的 quick_phrases（快捷短语已下线）
+  if (state.inputTools?.toolOrder) {
+    const order = state.inputTools.toolOrder
+    if (Array.isArray(order.visible)) order.visible = order.visible.filter((k: string) => k !== 'quick_phrases')
+    if (Array.isArray(order.hidden)) order.hidden = order.hidden.filter((k: string) => k !== 'quick_phrases')
+  }
   const settings = state?.settings
   if (!settings) return state
 
@@ -16,10 +23,6 @@ export const migrate = async (state: any) => {
   if (icons) {
     if (Array.isArray(icons.visible)) {
       icons.visible = icons.visible.filter((i: string) => !DEPRECATED_SIDEBAR_ICONS.includes(i))
-      // 新增打卡入口默认补入（老用户持久化 settings 的 visible 里没有 habits）
-      if (!icons.visible.includes('habits')) {
-        icons.visible.push('habits')
-      }
       // 新增知识库入口默认补入（老用户持久化 settings 的 visible 里没有 knowledge；用户已显式禁用的不强行加回）
       if (!icons.visible.includes('knowledge') && !(icons.disabled ?? []).includes('knowledge')) {
         icons.visible.push('knowledge')

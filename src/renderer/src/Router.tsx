@@ -15,7 +15,6 @@ import { OnboardingPage } from './pages/onboarding'
 const SettingsPage = lazy(() => import('./pages/settings/SettingsPage'))
 const MinAppsPage = lazy(() => import('./pages/minapps/MinAppsPage'))
 const NotesPage = lazy(() => import('./pages/notes/NotesPage'))
-const HabitsPage = lazy(() => import('./pages/habits/HabitsPage'))
 const KnowledgePage = lazy(() => import('./pages/knowledge/KnowledgePage'))
 const Router: FC = () => {
   const { onboardingCompleted, completeOnboarding } = useOnboardingState()
@@ -28,7 +27,6 @@ const Router: FC = () => {
             <Route path="/" element={<HomePage />} />
             <Route path="/apps" element={<MinAppsPage />} />
             <Route path="/notes" element={<NotesPage />} />
-            <Route path="/habits" element={<HabitsPage />} />
             <Route path="/knowledge" element={<KnowledgePage />} />
             <Route path="/settings/*" element={<SettingsPage />} />
           </Routes>

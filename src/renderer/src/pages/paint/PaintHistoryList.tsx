@@ -7,7 +7,7 @@ import { useAppSelector } from '@renderer/store'
 import { removeTopic } from '@renderer/store/assistants'
 import { newMessagesActions } from '@renderer/store/newMessage'
 import type { Assistant, Topic } from '@renderer/types'
-import { MessageBlockType } from '@renderer/types/newMessage'
+import { MessageBlockStatus, MessageBlockType } from '@renderer/types/newMessage'
 import { getErrorMessage } from '@renderer/utils/error'
 import { Tooltip } from 'antd'
 import dayjs from 'dayjs'
@@ -68,17 +68,24 @@ const PaintHistoryList: FC<Props> = ({ assistant, activeTopicId, onSelect }) => 
 
     return topics.map((topic) => {
       const ids = blockIdsByTopic.get(topic.id) ?? []
-      const imageBlocks = ids.map((id) => blockMap.get(id)).filter((b) => b?.type === MessageBlockType.IMAGE)
+      const imageBlocks = ids
+        .map((id) => blockMap.get(id))
+        .filter((b) => b?.type === MessageBlockType.IMAGE && b.status === MessageBlockStatus.SUCCESS)
       const imageCount = imageBlocks.reduce((total, b) => {
         const images = (b as { metadata?: { generateImageResponse?: { images?: string[] } } }).metadata
           ?.generateImageResponse?.images
         return total + (images?.length ?? 0)
       }, 0)
-      // 最新一次生成的第一张图作为缩略
-      const last = imageBlocks[imageBlocks.length - 1] as
-        | { metadata?: { generateImageResponse?: { images?: string[] } } }
-        | undefined
-      const thumb = last?.metadata?.generateImageResponse?.images?.[0] ?? null
+      // 从后往前找最新一张有效缩略图，避免最新批次处于 PENDING/失败/停止时侧栏变空白
+      let thumb: string | null = null
+      for (let i = imageBlocks.length - 1; i >= 0; i--) {
+        const first = (imageBlocks[i] as { metadata?: { generateImageResponse?: { images?: string[] } } }).metadata
+          ?.generateImageResponse?.images?.[0]
+        if (first) {
+          thumb = first
+          break
+        }
+      }
       return { topic, thumb, imageCount }
     })
   }, [liveAssistant])

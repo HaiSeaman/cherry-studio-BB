@@ -24,8 +24,7 @@ import type { FileMetadata, Topic } from '@renderer/types'
 import { ThemeMode } from '@renderer/types'
 import type { Chunk } from '@renderer/types/chunk'
 import { ChunkType } from '@renderer/types/chunk'
-import type { FileMessageBlock, ImageMessageBlock } from '@renderer/types/newMessage'
-import { AssistantMessageStatus, MessageBlockStatus, MessageBlockType } from '@renderer/types/newMessage'
+import { AssistantMessageStatus, MessageBlockStatus } from '@renderer/types/newMessage'
 import { abortCompletion, addAbortController, removeAbortController } from '@renderer/utils/abortController'
 import { isAbortError } from '@renderer/utils/error'
 import { createMainTextBlock, createThinkingBlock } from '@renderer/utils/messageUtils/create'
@@ -60,18 +59,10 @@ function collectTopicFiles(topicId: string): FileMetadata[] {
   const state = store.getState()
   const messages = selectMessagesForTopic(state, topicId)
   const blockIds = messages.flatMap((message) => message.blocks ?? [])
+  const blocks = blockIds.map((blockId) => messageBlocksSelectors.selectById(state, blockId))
 
-  return blockIds
-    .map((blockId) => messageBlocksSelectors.selectById(state, blockId))
-    .filter(
-      (block): block is ImageMessageBlock | FileMessageBlock =>
-        block !== undefined && (block.type === MessageBlockType.IMAGE || block.type === MessageBlockType.FILE)
-    )
-    .flatMap((block) => {
-      const generatedFiles = block.type === MessageBlockType.IMAGE ? (block.metadata?.generatedFiles ?? []) : []
-      return [block.file, ...generatedFiles]
-    })
-    .filter((file): file is FileMetadata => file !== undefined)
+  // 复用统一的块文件提取逻辑：块内去重，避免 generatedFiles[0] 与 block.file 被双删
+  return FileManager.extractBlockFileIds(blocks).map((id) => ({ id }) as FileMetadata)
 }
 
 const HomeWindow: FC<{ draggable?: boolean }> = ({ draggable = true }) => {

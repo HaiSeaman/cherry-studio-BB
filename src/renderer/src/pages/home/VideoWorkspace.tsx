@@ -1,6 +1,8 @@
 import { resolveValidTopicId, useLiveAssistant } from '@renderer/hooks/useAssistant'
+import { useAppDispatch, useAppSelector } from '@renderer/store'
+import { setVideoGenerating } from '@renderer/store/runtime'
 import type { Assistant, Topic } from '@renderer/types'
-import { type FC, useState } from 'react'
+import { type FC, useCallback } from 'react'
 import styled from 'styled-components'
 
 import VideoContent from '../video/VideoContent'
@@ -25,9 +27,11 @@ const VideoWorkspace: FC<Props> = ({ assistant, activeTopic, setActiveTopic }) =
   // 校验 activeTopic 仍属于本助手（详见 resolveValidTopicId）
   const validTopicId = resolveValidTopicId(liveAssistant, activeTopic)
 
-  // 生成中状态提升到本层：历史列表要在生成期间禁用「新建会话」，
-  // 否则切到新会话后在途结果仍写回旧会话，表现成「生成了但看不见」
-  const [isGenerating, setIsGenerating] = useState(false)
+  // 生成中状态存入 Redux runtime（不持久化）：切走再切回组件重建也不丢生成锁，
+  // 防止用户重复发起并发生成覆盖模块级 AbortController
+  const dispatch = useAppDispatch()
+  const isGenerating = useAppSelector((s) => s.runtime.videoGenerating)
+  const setIsGenerating = useCallback((v: boolean) => dispatch(setVideoGenerating(v)), [dispatch])
 
   return (
     <Container id="video-workspace">

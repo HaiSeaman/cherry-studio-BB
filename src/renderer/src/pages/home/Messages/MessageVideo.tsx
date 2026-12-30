@@ -26,7 +26,8 @@ const MessageVideo: FC<Props> = ({ block }) => {
       return <div>{'本地视频文件不存在'}</div>
     }
 
-    const videoSrc = `file://${block.metadata?.video.path}`
+    const localPath = block.metadata?.video?.path ?? block.filePath
+    const videoSrc = `file://${localPath}`
 
     const handleReady = () => {
       const startTime = Math.floor(block.metadata?.startTime ?? 0)

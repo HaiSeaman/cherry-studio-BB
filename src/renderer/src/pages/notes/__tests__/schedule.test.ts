@@ -72,14 +72,15 @@ describe('computeDueAlarms', () => {
     const a = alarm({ id: 7, h: 10, m: 30, s: 0 })
     const r = computeDueAlarms([a], at('2026-08-16', 10, 30, 10), '2026-08-15')
     expect(r.toFire[0].triggered).toBe(true)
-    expect(r.toFire[0].lastTriggerKey).toBe('2026-08-16-10-30-0')
+    expect(r.toFire[0].lastTriggerKey).toBe('2026-08-16-10-30-0-7')
     expect(a.triggered).toBe(false)
   })
 })
 
 describe('alarmKey', () => {
-  it('格式 date-h-m-s', () => {
+  it('格式 date-h-m-s（带 id 时附带 id 防止同时间闹钟冲突）', () => {
     expect(alarmKey('2026-08-16', 9, 5, 3)).toBe('2026-08-16-9-5-3')
+    expect(alarmKey('2026-08-16', 9, 5, 3, 7)).toBe('2026-08-16-9-5-3-7')
   })
 })
 

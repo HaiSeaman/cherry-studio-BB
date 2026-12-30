@@ -16,6 +16,7 @@
  */
 
 import { loggerService } from '@logger'
+import { isAbortError } from '@renderer/utils/error'
 
 import { abortableDelay, getNativeBaseUrl } from './dashscopeImage'
 import {
@@ -154,12 +155,14 @@ export async function generateDashScopeVideo(
   try {
     return await pollTask({ baseUrl, apiKey, taskId, signal, onStatus, options })
   } catch (error) {
-    // 停止轮询（用户中止或出错）时尽力取消远端任务，避免继续扣费
-    void fetch(`${baseUrl}/api/v1/tasks/${taskId}/cancel`, {
-      method: 'POST',
-      headers: authHeaders(apiKey),
-      body: '{}'
-    }).catch(() => {}) // fire-and-forget
+    // 仅在用户主动中止时尝试取消远端任务，避免偶发网络抖动误杀已计费任务
+    if (isAbortError(error)) {
+      void fetch(`${baseUrl}/api/v1/tasks/${taskId}/cancel`, {
+        method: 'POST',
+        headers: authHeaders(apiKey),
+        body: '{}'
+      }).catch(() => {}) // fire-and-forget
+    }
     throw error
   }
 }
@@ -174,11 +177,14 @@ async function pollTask(args: {
 }): Promise<string> {
   const { baseUrl, apiKey, taskId, signal, onStatus, options } = args
   const intervalMs = Math.max(0, options?.intervalMs ?? VIDEO_POLL_INTERVAL_MS)
-  const timeoutAt = Date.now() + (options?.timeoutMs ?? VIDEO_POLL_TIMEOUT_MS)
+  const startedAt = Date.now()
+  const timeoutAt = startedAt + (options?.timeoutMs ?? VIDEO_POLL_TIMEOUT_MS)
+  let currentState: 'queued' | 'running' = 'queued'
 
   while (Date.now() < timeoutAt) {
     await abortableDelay(intervalMs, signal)
-    onStatus?.({ state: 'queued', elapsedMs: Date.now() - (timeoutAt - (options?.timeoutMs ?? VIDEO_POLL_TIMEOUT_MS)) })
+    // 保持上一轮已确认的状态，避免界面每 3 秒在「生成中」与「排队中」之间来回闪烁
+    onStatus?.({ state: currentState, elapsedMs: Date.now() - startedAt })
 
     const response = await fetch(`${baseUrl}/api/v1/tasks/${taskId}`, {
       headers: authHeaders(apiKey),
@@ -202,12 +208,11 @@ async function pollTask(args: {
       throw new Error(`阿里云百炼视频生成任务失败: ${code ? `${code}: ` : ''}${message || status}`)
     }
     if (status === 'RUNNING') {
-      onStatus?.({
-        state: 'running',
-        elapsedMs: Date.now() - (timeoutAt - (options?.timeoutMs ?? VIDEO_POLL_TIMEOUT_MS))
-      })
+      currentState = 'running'
+      onStatus?.({ state: 'running', elapsedMs: Date.now() - startedAt })
+    } else if (status === 'PENDING') {
+      currentState = 'queued'
     }
-    // PENDING 继续等待
   }
   throw new Error('阿里云百炼视频生成任务超时（10 分钟），请稍后在历史中查看或重试')
 }

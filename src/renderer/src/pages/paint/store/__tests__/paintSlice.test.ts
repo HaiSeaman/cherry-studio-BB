@@ -46,17 +46,19 @@ describe('paint slice — setSelectedModel', () => {
 
 describe('paint slice — setLastGeneration', () => {
   it('records last generation params', () => {
+    const modelUniqId = JSON.stringify({ id: 'dall-e-3', provider: 'test-provider' })
     const next = paintReducer(
       buildState(),
-      setLastGeneration({ modelId: 'dall-e-3', prompt: 'a cat', imageSize: '1024x1024', batchSize: 1 })
+      setLastGeneration({ modelUniqId, prompt: 'a cat', imageSize: '1024x1024', batchSize: 1 })
     )
     expect(next.lastGeneration?.prompt).toBe('a cat')
-    expect(next.lastGeneration?.modelId).toBe('dall-e-3')
+    expect(next.lastGeneration?.modelUniqId).toBe(modelUniqId)
   })
 
   it('can clear last generation', () => {
+    const modelUniqId = JSON.stringify({ id: 'dall-e-3', provider: 'test-provider' })
     const state = buildState({
-      lastGeneration: { modelId: 'dall-e-3', prompt: 'a cat', imageSize: '1024x1024', batchSize: 1 }
+      lastGeneration: { modelUniqId, prompt: 'a cat', imageSize: '1024x1024', batchSize: 1 }
     })
     expect(paintReducer(state, setLastGeneration(null)).lastGeneration).toBeNull()
   })

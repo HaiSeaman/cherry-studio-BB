@@ -29,16 +29,6 @@ describe('shortcuts store', () => {
     expect(desktopWidget?.shortcut).toEqual(['Alt', '`'])
   })
 
-  it('DEFAULT_SHORTCUTS contains the voice input shortcut (Ctrl + `), enabled by default', () => {
-    const voiceInput = DEFAULT_SHORTCUTS.find((s) => s.key === 'voice_input')
-    expect(voiceInput).toBeDefined()
-    expect(voiceInput?.enabled).toBe(true)
-    expect(voiceInput?.editable).toBe(true)
-    expect(voiceInput?.system).toBe(true)
-    // 必须是 'Ctrl'：语音输入由 uiohook 钩子实现，只认 KEYCODE_MAP 里的键名
-    expect(voiceInput?.shortcut).toEqual(['Ctrl', '`'])
-  })
-
   it('initialState uses the shared DEFAULT_SHORTCUTS list', () => {
     expect(initialState.shortcuts).toEqual(DEFAULT_SHORTCUTS)
     expect(initialState.shortcuts.some((s) => s.key === 'screenshot')).toBe(true)
@@ -52,22 +42,6 @@ describe('shortcuts store', () => {
     const screenshot = merged.find((s) => s.key === 'screenshot')
     expect(screenshot?.enabled).toBe(true)
     expect(merged.length).toBe(DEFAULT_SHORTCUTS.length)
-  })
-
-  it('mergeDefaultShortcuts 把老配置里的 Win+Shift+` 升级为写死的 Ctrl+`', () => {
-    const legacy = DEFAULT_SHORTCUTS.map((s) =>
-      s.key === 'voice_input' ? { ...s, shortcut: ['Meta', 'Shift', '`'] } : s
-    )
-    const merged = mergeDefaultShortcuts(legacy)
-    expect(merged.find((s) => s.key === 'voice_input')?.shortcut).toEqual(['Ctrl', '`'])
-  })
-
-  it('mergeDefaultShortcuts 保留用户自定义的语音输入快捷键', () => {
-    const customized = DEFAULT_SHORTCUTS.map((s) =>
-      s.key === 'voice_input' ? { ...s, shortcut: ['CommandOrControl', '`'] } : s
-    )
-    const merged = mergeDefaultShortcuts(customized)
-    expect(merged.find((s) => s.key === 'voice_input')?.shortcut).toEqual(['CommandOrControl', '`'])
   })
 
   it('mergeDefaultShortcuts is idempotent', () => {
@@ -130,16 +104,6 @@ describe('shortcuts store', () => {
     const screenshot = state.shortcuts.find((s) => s.key === 'screenshot')
     expect(screenshot?.shortcut).toEqual(['Ctrl', 'Alt', 'S'])
     expect(state.shortcuts.length).toBe(DEFAULT_SHORTCUTS.length)
-  })
-
-  it('toggleShortcut flips voice_input enabled (模型设置页语音输入开关依赖此状态)', () => {
-    const disabled = shortcutsReducer(initialState, { type: 'shortcuts/toggleShortcut', payload: 'voice_input' })
-    expect(disabled.shortcuts.find((s) => s.key === 'voice_input')?.enabled).toBe(false)
-
-    const reEnabled = shortcutsReducer(disabled, { type: 'shortcuts/toggleShortcut', payload: 'voice_input' })
-    expect(reEnabled.shortcuts.find((s) => s.key === 'voice_input')?.enabled).toBe(true)
-    // 只动目标项
-    expect(reEnabled.shortcuts.length).toBe(DEFAULT_SHORTCUTS.length)
   })
 
   it('mergeDefaultShortcuts deduplicates keys duplicated by legacy migrations (keeps first occurrence)', () => {
@@ -212,6 +176,16 @@ describe('shortcuts store', () => {
     for (const s of state.shortcuts) counts.set(s.key, (counts.get(s.key) ?? 0) + 1)
     expect([...counts.values()].every((c) => c === 1)).toBe(true)
     expect(state.shortcuts.some((s) => s.shortcut[0] === 'F13')).toBe(false)
+  })
+
+  it('mergeDefaultShortcuts strips removed legacy shortcuts (e.g. voice_input)', () => {
+    const withLegacy = [
+      ...DEFAULT_SHORTCUTS,
+      { key: 'voice_input', shortcut: ['Ctrl', '`'], editable: true, enabled: true, system: true }
+    ]
+    const merged = mergeDefaultShortcuts(withLegacy)
+    expect(merged.some((s) => s.key === 'voice_input')).toBe(false)
+    expect(merged.length).toBe(DEFAULT_SHORTCUTS.length)
   })
 
   it('mergeDefaultShortcuts does not mutate the input list', () => {

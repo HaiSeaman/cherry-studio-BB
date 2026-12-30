@@ -169,7 +169,10 @@ const VideoContent: FC<Props> = ({ topicId }) => {
                       <TextTime>{message.createdAt ? dayjs(message.createdAt).format('HH:mm') : ''}</TextTime>
                       <BubbleActions className="bubble-actions">
                         <Tooltip title={'复制提示词'} mouseEnterDelay={0.5}>
-                          <ActionButton onClick={() => void handleCopy(textBlock.content, message.id)}>
+                          <ActionButton
+                            type="button"
+                            aria-label="复制提示词"
+                            onClick={() => void handleCopy(textBlock.content, message.id)}>
                             {copiedId === message.id ? <Check size={13} /> : <Copy size={13} />}
                           </ActionButton>
                         </Tooltip>
@@ -211,18 +214,27 @@ const VideoContent: FC<Props> = ({ topicId }) => {
                     <VideoPlayer src={src} controls preload="metadata" />
                     <VideoActions className="video-actions">
                       <Tooltip title={'复制视频链接'} mouseEnterDelay={0.5}>
-                        <ActionButton onClick={() => void handleCopy(linkToCopy, block.id)}>
+                        <ActionButton
+                          type="button"
+                          aria-label="复制视频链接"
+                          onClick={() => void handleCopy(linkToCopy, block.id)}>
                           {copiedId === block.id ? <Check size={14} /> : <Copy size={14} />}
                         </ActionButton>
                       </Tooltip>
                       <Tooltip title={'另存为…'} mouseEnterDelay={0.5}>
-                        <ActionButton onClick={() => void handleSaveAs(fileKey, fileName, linkToCopy)}>
+                        <ActionButton
+                          type="button"
+                          aria-label="另存为"
+                          onClick={() => void handleSaveAs(fileKey, fileName, linkToCopy)}>
                           <Download size={14} />
                         </ActionButton>
                       </Tooltip>
                       {filePath && (
                         <Tooltip title={'打开所在文件夹'} mouseEnterDelay={0.5}>
-                          <ActionButton onClick={() => void window.api.file.showInFolder(filePath)}>
+                          <ActionButton
+                            type="button"
+                            aria-label="打开所在文件夹"
+                            onClick={() => void window.api.file.showInFolder(filePath)}>
                             <FolderOpen size={14} />
                           </ActionButton>
                         </Tooltip>
@@ -338,7 +350,8 @@ const TextBubble = styled.div`
   background-color: var(--color-background-soft);
   border: 0.5px solid var(--color-border);
 
-  &:hover .bubble-actions {
+  &:hover .bubble-actions,
+  &:focus-within .bubble-actions {
     opacity: 1;
   }
 `
@@ -370,9 +383,12 @@ const BubbleActions = styled.div`
   transition: opacity 0.2s;
 `
 
-const ActionButton = styled.div`
+const ActionButton = styled.button`
   width: 22px;
   height: 22px;
+  padding: 0;
+  border: none;
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -384,6 +400,10 @@ const ActionButton = styled.div`
     color: var(--color-text);
     background-color: var(--color-background);
   }
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
+  }
 `
 
 const VideoCard = styled.div`
@@ -393,8 +413,9 @@ const VideoCard = styled.div`
 `
 
 const VideoPlayer = styled.video`
-  width: 100%;
-  max-width: 640px;
+  width: auto;
+  max-width: min(640px, 100%);
+  max-height: min(520px, 56vh);
   border-radius: 10px;
   background-color: #000;
   border: 0.5px solid var(--color-border);
@@ -406,7 +427,8 @@ const VideoActions = styled.div`
   opacity: 0;
   transition: opacity 0.2s;
 
-  ${VideoCard}:hover & {
+  ${VideoCard}:hover &,
+  ${VideoCard}:focus-within & {
     opacity: 1;
   }
 `

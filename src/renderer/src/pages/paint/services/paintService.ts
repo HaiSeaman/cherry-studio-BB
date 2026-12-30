@@ -1,5 +1,5 @@
 import { loggerService } from '@logger'
-import { PAINT_ENHANCE_PROMPT } from '@renderer/config/paint'
+import { PAINT_ENHANCE_PROMPT, VIDEO_ENHANCE_PROMPT } from '@renderer/config/paint'
 import { db } from '@renderer/databases'
 import { fetchChatCompletion } from '@renderer/services/ApiService'
 import { getDefaultAssistant, getTranslateModel } from '@renderer/services/AssistantService'
@@ -48,12 +48,13 @@ export type PaintTopic = {
 }
 
 /**
- * 一键优化提示词：使用「翻译模型」将用户描述扩写为高质量绘画提示词
+ * 一键优化提示词：使用「翻译模型」将用户描述扩写为高质量生成提示词
  * @param prompt 用户输入的描述
+ * @param mode 目标场景：image（默认，生图）/ video（生视频运镜与时序）
  * @returns 优化后的提示词
  * @throws 翻译模型未配置 / 优化失败 / 结果为空
  */
-export async function enhancePrompt(prompt: string): Promise<string> {
+export async function enhancePrompt(prompt: string, mode: 'image' | 'video' = 'image'): Promise<string> {
   const model = getTranslateModel()
   if (!model) {
     throw new Error('翻译模型未配置，请先在设置中配置')
@@ -64,14 +65,16 @@ export async function enhancePrompt(prompt: string): Promise<string> {
     model
   } satisfies Assistant
 
+  const template = mode === 'video' ? VIDEO_ENHANCE_PROMPT : PAINT_ENHANCE_PROMPT
+  const accumulate = model.supported_text_delta !== false
   let optimizedText = ''
   let error: ResponseError | undefined
   const onChunk = (chunk: Chunk) => {
     if (chunk.type === ChunkType.TEXT_DELTA) {
-      optimizedText = chunk.text
+      // 兼容非累积模型：按增量拼接，避免后一段覆盖掉前一段
+      optimizedText = accumulate ? chunk.text : optimizedText + chunk.text
     } else if (chunk.type === ChunkType.TEXT_COMPLETE) {
-      // 非累积模式的模型 TEXT_DELTA 是增量片段，以完成回调的全文为准；
-      // 完成回调文本为空串时保留已累积的增量（adapter 的 ?? 不会拦截空串）
+      // 完成回调文本为空串时保留已累积的内容
       if (chunk.text) {
         optimizedText = chunk.text
       }
@@ -82,7 +85,7 @@ export async function enhancePrompt(prompt: string): Promise<string> {
 
   try {
     await fetchChatCompletion({
-      prompt: `${PAINT_ENHANCE_PROMPT}\n\n${prompt}`,
+      prompt: `${template}\n\n${prompt}`,
       assistant,
       onChunkReceived: onChunk
     })
@@ -384,45 +387,46 @@ export async function generatePaintImage(params: GeneratePaintImageParams): Prom
       batchSize,
       ...(effectiveSignal ? { signal: effectiveSignal } : {}),
       onChunkReceived: async (chunk: Chunk) => {
-        // 生成期间用户可能删除会话导致块不存在，更新失败需静默忽略
-        try {
-          if (chunk.type === ChunkType.IMAGE_COMPLETE && chunk.image) {
-            // 远程 URL（百炼 OSS 等）有效期有限，先下载到内部存储持久化，
-            // 历史记录与缩略图改用本地 URL，避免链接过期后裂图
-            const { displayImages, files } = await persistRemoteImages(chunk.image.images)
-            await db.message_blocks.update(imageBlock.id, {
-              status: MessageBlockStatus.SUCCESS,
-              ...(files.length > 0 ? { file: files[0] } : {}),
-              metadata: {
-                generateImageResponse: { ...chunk.image, images: displayImages },
-                // 批量落盘的全部文件：删除会话时按此回收（file 字段只挂第一张）
-                ...(files.length > 0 ? { generatedFiles: files } : {})
-              }
-            })
-            await dbService.updateMessage(currentTopicId, assistantMessage.id, {
-              status: AssistantMessageStatus.SUCCESS
-            })
-            // 自动保存到用户设置目录（失败静默，不影响历史记录）
-            void saveGeneratedImages(displayImages, files)
-            // 图片生成完成通知：仅当应用在后台（用户没盯着页面）时提醒，
-            // 受设置 → 通知 → 灵感生图助手 开关控制
-            if (!document.hasFocus()) {
-              void NotificationService.getInstance().send({
-                id: `paint_${Date.now()}`,
-                type: 'success',
-                title: '灵感生图助手',
-                message: `图片生成完成${displayImages.length > 0 ? `，共 ${displayImages.length} 张` : ''}`,
-                silent: false,
-                timestamp: Date.now(),
-                source: 'paint',
-                channel: 'system'
-              })
-            }
+        // 生成期间用户可能删除会话导致块不存在：仅在记录缺失时静默跳过，其它异常记录日志并上抛
+        if (chunk.type === ChunkType.IMAGE_COMPLETE && chunk.image) {
+          // 远程 URL（百炼 OSS 等）有效期有限，先下载到内部存储持久化，
+          // 历史记录与缩略图改用本地 URL，避免链接过期后裂图
+          const { displayImages, files } = await persistRemoteImages(chunk.image.images)
+          const existingBlock = await db.message_blocks.get(imageBlock.id)
+          if (!existingBlock) {
+            logger.warn('图片块已不存在（会话可能已被删除），跳过写入', { blockId: imageBlock.id })
+            return
           }
-          // 注：错误统一在 catch 分支落 ERROR 块，此处不再处理 ERROR chunk
-        } catch {
-          // 会话已被删除等场景，忽略块更新失败
+          await db.message_blocks.update(imageBlock.id, {
+            status: MessageBlockStatus.SUCCESS,
+            ...(files.length > 0 ? { file: files[0] } : {}),
+            metadata: {
+              generateImageResponse: { ...chunk.image, images: displayImages },
+              // 批量落盘的全部文件：删除会话时按此回收（file 字段只挂第一张）
+              ...(files.length > 0 ? { generatedFiles: files } : {})
+            }
+          })
+          await dbService.updateMessage(currentTopicId, assistantMessage.id, {
+            status: AssistantMessageStatus.SUCCESS
+          })
+          // 自动保存到用户设置目录（失败静默，不影响历史记录）
+          void saveGeneratedImages(displayImages, files)
+          // 图片生成完成通知：仅当应用在后台（用户没盯着页面）时提醒，
+          // 受设置 → 通知 → 灵感生图助手 开关控制
+          if (!document.hasFocus()) {
+            void NotificationService.getInstance().send({
+              id: `paint_${Date.now()}`,
+              type: 'success',
+              title: '灵感生图助手',
+              message: `图片生成完成${displayImages.length > 0 ? `，共 ${displayImages.length} 张` : ''}`,
+              silent: false,
+              timestamp: Date.now(),
+              source: 'paint',
+              channel: 'system'
+            })
+          }
         }
+        // 注：错误统一在 catch 分支落 ERROR 块，此处不再处理 ERROR chunk
       }
     })
 

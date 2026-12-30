@@ -2,6 +2,7 @@ import { loggerService } from '@logger'
 import db from '@renderer/databases'
 import store from '@renderer/store'
 import type { FileMetadata } from '@renderer/types'
+import { type MessageBlock, MessageBlockType } from '@renderer/types/newMessage'
 import { getFileDirectory } from '@renderer/utils'
 import dayjs from 'dayjs'
 
@@ -130,12 +131,52 @@ class FileManager {
   static async deleteFiles(files: FileMetadata[]): Promise<void> {
     if (!files || files.length === 0) return
 
-    const results = await Promise.allSettled(files.map((file) => this.deleteFile(file.id)))
+    await this.deleteFileIds(files.map((file) => file.id))
+  }
+
+  /** 按文件 ID 列表批量减引用并清理物理文件（允许不同消息块重复引用同一个 ID） */
+  static async deleteFileIds(fileIds: string[]): Promise<void> {
+    if (!fileIds || fileIds.length === 0) return
+
+    const results = await Promise.allSettled(fileIds.map((id) => this.deleteFile(id)))
 
     const failed = results.filter((r) => r.status === 'rejected')
     if (failed.length > 0) {
       logger.warn(`File deletions completed with ${failed.length} files failed to delete:`, failed)
     }
+  }
+
+  /**
+   * 统一提取消息块关联的文件 ID（供删除/清空话题、单条消息、重生成共用）：
+   * - 单个块内去重：paintService/imageCallbacks 会同时把 files[0] 写入 block.file 和 metadata.generatedFiles[0]，
+   *   不去重会把引用计数多扣一次，误删其他会话仍在引用的物理文件
+   * - 覆盖 VIDEO 块：videoService 把下载的视频元数据保存在 metadata.fileId 中
+   */
+  static extractBlockFileIds(blocks: Array<MessageBlock | undefined>): string[] {
+    const fileIds: string[] = []
+    for (const block of blocks) {
+      if (!block) continue
+      const seenInBlock = new Set<string>()
+      const pushUnique = (id?: string) => {
+        if (id && !seenInBlock.has(id)) {
+          seenInBlock.add(id)
+          fileIds.push(id)
+        }
+      }
+      if (block.type === MessageBlockType.FILE || block.type === MessageBlockType.IMAGE) {
+        pushUnique(block.file?.id)
+        if (block.type === MessageBlockType.IMAGE) {
+          for (const generated of block.metadata?.generatedFiles ?? []) {
+            pushUnique(generated?.id)
+          }
+        }
+      } else if (block.type === MessageBlockType.VIDEO) {
+        pushUnique((block as { file?: FileMetadata }).file?.id)
+        const metaFileId = (block.metadata as { fileId?: string } | undefined)?.fileId
+        pushUnique(metaFileId)
+      }
+    }
+    return fileIds
   }
 
   static async allFiles(): Promise<FileMetadata[]> {

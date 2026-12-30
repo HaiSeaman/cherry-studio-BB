@@ -1,10 +1,9 @@
-import type { FileMetadata, QuickPhrase } from '@renderer/types'
+import type { FileMetadata } from '@renderer/types'
 import type { TopicType } from '@renderer/types'
 // Import necessary types for blocks and new message structure
 import type { Message as NewMessage, MessageBlock } from '@renderer/types/newMessage'
-import { Dexie, type EntityTable, type Table } from 'dexie'
+import { Dexie, type EntityTable } from 'dexie'
 
-import type { Habit, HabitRecord } from '../pages/habits/types'
 import type { KBChunk, KBFile, KnowledgeBase } from '../pages/knowledge/types'
 import type { MusicTrack, RadioStation } from '../pages/music/types'
 import type { HubActivity, HubAlarm, HubDayNote, HubNote, HubNoteSnapshot, HubTodo } from '../pages/notes/types'
@@ -18,7 +17,6 @@ export const db = new Dexie('CherryStudio', {
   // type/name/updatedAt 为绘画会话（图片生成 TAB）附加的可选元数据字段，聊天话题不填写
   topics: EntityTable<{ id: string; messages: NewMessage[]; type?: TopicType; name?: string; updatedAt?: string }, 'id'>
   settings: EntityTable<{ id: string; value: any }, 'id'>
-  quick_phrases: EntityTable<QuickPhrase, 'id'>
   message_blocks: EntityTable<MessageBlock, 'id'> // Correct type for message_blocks
   // 音乐 TAB（本地播放列表/已添加文件夹/FM 收藏）
   music_tracks: EntityTable<MusicTrack, 'id'>
@@ -31,9 +29,6 @@ export const db = new Dexie('CherryStudio', {
   hub_day_notes: EntityTable<HubDayNote, 'id'>
   hub_activity: EntityTable<HubActivity, 'date'>
   hub_note_history: EntityTable<HubNoteSnapshot, 'id'>
-  // 打卡 TAB（习惯定义/打卡记录，复合主键 [habitId+date]）
-  habits: EntityTable<Habit, 'id'>
-  habit_records: Table<HabitRecord, [string, string]>
   // 知识库 TAB（知识库/文件/切块向量/检索索引序列化）
   kb_bases: EntityTable<KnowledgeBase, 'id'>
   kb_files: EntityTable<KBFile, 'id'>
@@ -218,6 +213,14 @@ db.version(17).stores({
   iptv_favorites: null,
   iptv_history: null,
   iptv_locals: null
+})
+
+// --- NEW VERSION 18：「快捷短语」与「打卡」功能整体下线，删除其 3 张表 ---
+// 保留历史版本定义确保老存档平滑升级；显式赋 null 真正移除对象仓库。
+db.version(18).stores({
+  quick_phrases: null,
+  habits: null,
+  habit_records: null
 })
 
 export default db

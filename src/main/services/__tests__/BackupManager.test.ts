@@ -156,7 +156,7 @@ describe('BackupManager.copyDirWithProgress - Symlink Handling', () => {
     )
   })
 
-  it('should warn when dereferencing a symlink target outside the source root', async () => {
+  it('should skip and warn when a symlink target points outside the source root', async () => {
     vi.mocked(fsp.readdir).mockResolvedValue([createDirent('external-link')] as never)
     vi.mocked(fsp.lstat).mockResolvedValue(createStats('symlink') as never)
     vi.mocked(fsp.stat).mockResolvedValue(createStats('file', 8) as never)
@@ -167,12 +167,10 @@ describe('BackupManager.copyDirWithProgress - Symlink Handling', () => {
 
     await (backupManager as any).copyDirWithProgress('/src', '/dest', vi.fn(), { dereferenceSymlinks: true })
 
-    expect(fsp.cp).toHaveBeenCalledWith('/src/external-link', '/dest/external-link', {
-      recursive: true,
-      dereference: true
-    })
+    // 指向源目录外部的符号链接必须跳过，防止敏感文件被打包上传到 WebDAV/S3
+    expect(fsp.cp).not.toHaveBeenCalled()
     expect(mockLogger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('Dereferencing symlink outside source root'),
+      expect.stringContaining('Skipping symlink pointing outside source root'),
       expect.objectContaining({
         path: '/src/external-link',
         sourceRootRealPath: '/src',

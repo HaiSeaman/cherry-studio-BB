@@ -60,13 +60,14 @@ const rootReducer = combineReducers({
 //     三个已删入口直接从持久化列表过滤即可，天然覆盖 v0~v3 所有老用户。
 //     实现见 migrate.ts（纯函数，单测覆盖各历史版本升级路径）。
 // v5: 「电视」（IPTV）入口下线，/iptv 移除；iptv 并入 DEPRECATED_SIDEBAR_ICONS 作废。
+// v6: 「打卡」（habits）入口下线，/habits 移除；habits 并入 DEPRECATED_SIDEBAR_ICONS 作废。
 import { migrate } from './migrate'
 
 const persistedReducer = persistReducer(
   {
     key: 'cherry-studio',
     storage,
-    version: 5,
+    version: 6,
     migrate,
     blacklist: ['runtime', 'messages', 'messageBlocks', 'tabs', 'toolPermissions', 'paint']
   },
@@ -98,7 +99,7 @@ const store = configureStore({
       }
     }).concat(storeSyncService.createMiddleware())
   },
-  devTools: true
+  devTools: import.meta.env.DEV
 })
 
 export type RootState = ReturnType<typeof rootReducer>

@@ -5,6 +5,85 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 并遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.13.0] - 2026-12-30
+
+### 核心主题：移除语音输入 / 快捷短语 / 打卡三大模块 + 全仓 P0 稳定性与安全修复 + 生图 / 生视频排版优化
+
+> ⚠️ **升级前重要提醒（破坏性数据变更）**：本版数据库（Dexie）从 **v17 升级至 v18**，将永久删除 `quick_phrases`（快捷短语）、`habits`（打卡习惯）与 `habit_records`（打卡记录）三张表；`redux-persist` 从 **v5 升级至 v6**，移除 `habits` 侧边栏入口与工具栏里的 `quick_phrases`。升级后上述三项历史数据不可恢复，如需保留请先在旧版中手动导出/备份。`AutomationService`（自动化任务）改为默认拒绝模式（未配置输出目录或关联文件目录时拒绝访问本地路径），升级后若老任务无配置需补设目录。
+
+本版汇总了三类变更（改动规模：**140 个文件，+836 / -10,776 行**，其中删除 64 个文件、修改 76 个文件）：
+1. 完整下线 **语音输入模型 / 快捷短语 / 打卡** 三个不再使用的模块，并卸载原生依赖 `koffi`、`uiohook-napi`；
+2. 修复生图、生视频、文件回收、流式输出、知识库重建、闹钟队列与主进程安全方面的 P0 隐患；
+3. 补齐生图与生视频界面的排版对齐、键盘交互与无障碍细节。
+
+---
+
+#### 一、下线三个功能模块（含依赖与数据库清理）
+
+- **语音输入模型（`voiceInput`）**：
+  - 删除 `src/main/services/voiceInput/`、`ConfigManagerVoiceInput.test.ts`、`packages/shared/config/voiceInput.ts`（含测试）、`src/renderer/public/voiceCapture.worklet.js`、`useVoiceInput.ts`（含测试）、`ModelSettings/voiceInputFields.ts` 与 `VoiceInputSettingsPopup.tsx`（含测试）。
+  - 清理 `ModelSettings.tsx`、`App.tsx`、`InputbarCore.tsx`、`utils/input.ts`（移除 `resolveTextareaAutoSize`）、`src/main/ipc.ts`、`ConfigManager.ts`、`ShortcutService.ts`、`src/preload/index.ts`、`IpcChannel.ts`、`shared/config/constant.ts` / `types.ts`、`store/shortcuts.ts`（移除 `selectVoiceInputEnabled`）、`i18n/label.ts`。
+  - 卸载依赖：`pnpm remove koffi uiohook-napi`（移除 3 个包）；同步清理 `electron-builder.yml`（移除 `koffi`/`@koromix` 的 `asarUnpack`）、`pnpm-workspace.yaml`（移除 `uiohook-napi`）与 `scripts/before-pack.js`（移除 `copyKoffiNativeBinding`）；`mergeDefaultShortcuts` 新增 `if (!def) continue` 自动清理已移除的快捷键。
+- **快捷短语（全局设置 / 输入栏工具 / 数据库表）**：
+  - 删除 `QuickPhraseSettings.tsx`、`QuickPhraseService.ts`、`quickPhrasesTool.tsx`、`QuickPhrasesButton.tsx`。
+  - 清理 `SettingsPage.tsx`、`Inputbar/tools/index.ts`、`store/inputTools.ts`、`types/chat.ts`、`QuickPanel/types.ts`、`NavigateTool.tsx`。
+  - **跨模块保护**：保留 `src/renderer/src/types/index.ts` 中的 `QuickPhrase` TS 类型接口及 `Assistant.regularPhrases` / `AssistantRegularPromptsSettings.tsx`（助手常用提示词仍在复用，不受影响）。
+  - `store/migrate.ts` 自动剔除旧存档 `inputTools.toolOrder` 里的 `quick_phrases`。
+- **打卡（Habit Tracker）**：
+  - 整目录删除 `src/renderer/src/pages/habits/`（21 个文件）。
+  - 清理 `Router.tsx`（移除 `/habits`）、`Sidebar.tsx`、`SidebarIconsManager.tsx`、`config/sidebar.ts`（默认侧边栏收敛为 `assistants / minapp / notes / knowledge` 4 个入口）、`types/index.ts`（`SidebarIcon` 同步收窄）。
+- **数据迁移**：
+  - `src/renderer/src/databases/index.ts`：新增 **Dexie v18**，显式置 `null` 删除 `quick_phrases`、`habits`、`habit_records` 三张表（移除不再使用的 `Table` 类型导入）。
+  - `src/renderer/src/store/index.ts`：`redux-persist` `version` **5 → 6**，将 `habits` 加入 `DEPRECATED_SIDEBAR_ICONS` 并停止在迁移中补回。
+
+#### 二、生图与生视频模块修复与排版对齐
+
+- **灵感生图（`paint`）**：
+  - `paintSlice.ts` 与 `PaintInputbar.tsx` / `PaintContent.tsx`：重生成参数从 `modelId` 改为 `modelUniqId`（`getModelUniqId(model)`，含服务商维度），防止多服务商同名模型串用。
+  - `PaintInputbar.tsx`：优化提示词期间禁用按钮；非 Gemini 模型切换自定义比例时自动将 `resolutionTier` 由 `'auto'` 切至 `'1K'` 并提示；支持 `Enter` 直接提交（排除 `Shift+Enter` 与中文输入法组字）；按钮行允许换行 `flex-wrap: wrap`；预览关闭按钮改为语义化 `<button type="button">`。
+  - `PaintContent.tsx`：操作按钮改为 `<button type="button">`，补 `:focus-within` 可见与 `focus-visible` 焦点轮廓。
+  - `PaintHistoryList.tsx`：统计与缩略图仅采纳 `SUCCESS` 图片块，缩略图倒序查找最后一张非空图片。
+  - `fetchPaintGeneration.ts` & `AiProvider.ts` & `types/index.ts`：`onChunkReceived` 支持 `Promise` 并 `await`；Gemini 图生图分支透传 `imageSize` 与 `personGeneration`。
+  - `paintService.ts`：`enhancePrompt(prompt, mode: 'image' | 'video' = 'image')` 支持视频专属模板 `VIDEO_ENHANCE_PROMPT`（新增于 `config/paint.ts`），正确处理非累积 `TEXT_DELTA`（`model.supported_text_delta !== false`），更新前检查块存在性而非空 `catch {}`。
+  - `ImageBlock.tsx`：`PAUSED` 状态渲染「已停止生成」提示而非空白；多图容器改为 `display: flex; flex-wrap: wrap; gap: 12px;`。
+- **视频生成（`video`）**：
+  - `store/runtime.ts` & `VideoWorkspace.tsx`：将 `isGenerating` 由组件局部 state 上收至 Redux 瞬态字段 `state.runtime.videoGenerating`，切路由/重挂载不丢生成状态锁。
+  - `VideoInputbar.tsx`：接入 `enhancePrompt(content, 'video')`；内容区包裹 `<InputArea>`（`max-width: 900px; margin: 0 auto`）居中对齐；按钮行 `flex-wrap: wrap` + `ActionButtonRight`（`margin-left: auto`）替代脆弱的 `button:last-child`；关闭按钮补 `aria-label`。
+  - `VideoContent.tsx`：播放器约束为 `width: auto; max-width: min(640px, 100%); max-height: min(520px, 56vh);`（竖屏视频不再撑满整屏）；操作按钮语义化并补键盘焦点样式。
+  - `fetchVideoGeneration.ts`：收紧阿里云域名白名单（替换宽松 `host.includes('aliyuncs.com')`，改为精确 `DASHSCOPE_HOSTS` 或 `.maas.aliyuncs.com`）。
+  - `videoService.ts` & `arkVideo.ts` / `dashscopeVideo.ts` / `tencentHunyuanVideo.ts`：`onStatus` 仅在 `status === PENDING` 时更新 `progressText` 并合并 `existing.metadata`；轮询记录 `currentState` 避免状态每 3 秒在 `running`/`queued` 间闪烁；`arkVideo` 与 `dashscopeVideo` 仅在 `isAbortError(error)` 时才向远端发送取消/删除请求。
+
+#### 三、文件回收、流式对话、知识库、闹钟与界面修复
+
+- **文件引用去重与清理**：`FileManager.ts` 新增 `extractBlockFileIds`（块内 `Set` 去重，避免 `block.file` 与 `metadata.generatedFiles[0]` 双重扣减，覆盖 `IMAGE`、`FILE` 与 `VIDEO` 的 `metadata.fileId`）与 `deleteFileIds`；`useTopic.ts`、`HomeWindow.tsx`、`DexieMessageDataSource.ts`、`messageThunk.ts` 统一复用。
+- **话题与消息一致性**：`DexieMessageDataSource.fetchMessages` 不再自动创建幽灵空话题；`deleteBlocks` 改为先删 DB 行再删物理文件。`messageThunk.ts` 补充 `await callbacks.onError?.(error)`，`resendMessageThunk` 与 `regenerateAssistantResponseThunk` 在重置/清理前先 `abortCompletion` + `await waitForTopicQueue`，提及与原模型集合改按 `getModelUniqId` 索引，重发删除+更新包进同一 Dexie 事务。
+- **流式回调串行化**：`StreamProcessingService.ts` 通过 `pendingQueue` 串行执行异步分块回调；`StreamProcessorCallbacks` 回调返回类型放宽为 `void | Promise<void>`（修复 25 条 `oxlint` `await-thenable` 告警）。
+- **知识库重建不丢旧数据**：`KnowledgeService.rebuildBase` 不再提前清空整库 `kb_chunks`，改为单个文件向量化成功后在事务内原子替换该文件切块（`bulkAdd` 失败回退 `add`）；单文件失败时保留旧切块。
+- **闹钟队列防吞并**：`schedule.ts` 的 `alarmKey` 支持可选 `id`（兼容旧 key 判定）；`alarmScheduler.ts` 中倒计时（`fromTimer: true`）响铃期间到达的闹钟自动标记 `resume: true`，关掉倒计时后不再被吞掉。
+- **其他界面与配置**：`MessageVideo.tsx` 改用 `block.metadata?.video?.path ?? block.filePath` 修复缺元数据崩溃；`ThinkingBlock.tsx` 增加 `userToggledRef`（尊重用户手动折叠/展开）、改为墙上时钟 + 250ms tick 消除计时漂移，并将 `< 1000` 钳制修正为 `< 100`；`store/index.ts` 将 `devTools` 收紧为 `import.meta.env.DEV`。
+
+#### 四、Electron 主进程安全与稳定性加固
+
+- **`AutomationService.ts`**：`resolveAllowedPath` 在无授权根目录时改为默认拒绝（fail-closed）；`captureAuthorizedRoots` 拒绝盘符根目录与用户主目录 `os.homedir()`；禁止写入后缀新增 `.sh`、`.py`、`.command`；禁止目录新增 `~/.ssh` 与 `~/Library/LaunchAgents`；拦截 Windows 尾部点号及 NTFS 备用数据流 `:`。
+- **`FileStorage.ts`**：`renameDir` 使用 `path.basename(newName)` 并拒绝空值/`.`/`..` 防目录穿越；`downloadFile` 仅在无扩展名时按 MIME 补后缀（避免 `clip.mp4.mp4`），等待写流 `'close'` 完成后再 `stat()`，出错时销毁写流并删除半成品文件。
+- **`BackupManager.ts`**：归档写流补充 `output.on('error', reject)`；遇到指向 `sourceRootRealPath` 外部的符号链接改为跳过并记录警告（防止敏感文件被打包上传至 WebDAV / S3）。
+- **`src/main/index.ts` & `src/main/ipc.ts`**：`sanitizeWebviewPreferences` 强制 `webSecurity = true` 与 `allowRunningInsecureContent = false`；小程序 `persist:webview` 使用独立最小权限白名单 `ALLOWED_WEBVIEW_PERMISSIONS`（仅放行 `fullscreen`、`clipboard-sanitized-write`、`notifications`）；`before-quit` 检查 `event.defaultPrevented`（配合 `ipc.ts` 使用 `prependListener` 防退出取消时误毁划词/截图服务）；`will-quit` 使用单次 `event.preventDefault()` 真正等待 `mcpService.cleanup()` 完成后再 `logger.finish()` 与 `app.quit()`。
+
+#### 五、验证
+
+- `pnpm exec oxlint --deny-warnings`（全部 53 个改动文件）：**0 警告 0 错误**。
+- `pnpm typecheck`（`node` / `web` / `@cherrystudio/ai-core` 三路）：**全部通过**。
+- 分组测试套件（共 **233 个测试文件 / 3,655 项通过 / 8 项跳过 / 0 失败**）：
+  - `scripts`：1 文件 / 4 通过
+  - `main`：27 文件 / 328 通过 / 8 跳过
+  - `renderer`：187 文件 / 2,884 通过
+  - `aiCore`：13 文件 / 366 通过
+  - `shared`：5 文件 / 73 通过
+  - `streamCallback.integration.test.ts`：10 / 10 通过
+- 打包产物：`Cherry-Studio-BB-1.13.0-x64-setup.exe` 与 `Cherry-Studio-BB-1.13.0-x64-portable.exe`。
+
+---
+
 ## [1.12.2] - 2026-12-25
 
 ### 核心主题：桌面助手挂件顶栏精简 + 全仓审查修复（暂停真中止 / 便签跨窗口同步 / 音乐播放归属）

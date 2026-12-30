@@ -25,6 +25,10 @@ const ImageBlock: React.FC<Props> = ({ block, isSingle = false }) => {
     return <Skeleton.Image active style={{ width: 200, height: 200 }} />
   }
 
+  if (block.status === MessageBlockStatus.PAUSED) {
+    return <PausedHint>{'已停止生成'}</PausedHint>
+  }
+
   if (block.status === MessageBlockStatus.STREAMING || block.status === MessageBlockStatus.SUCCESS) {
     const images = block.metadata?.generateImageResponse?.images?.length
       ? block.metadata?.generateImageResponse?.images
@@ -64,7 +68,20 @@ const ImageBlock: React.FC<Props> = ({ block, isSingle = false }) => {
 }
 
 const Container = styled.div`
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+`
+
+const PausedHint = styled.div`
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 0.5px solid var(--color-border);
+  background-color: var(--color-background-soft);
+  color: var(--color-text-3);
+  font-size: 13px;
 `
 
 const ExpiredHint = styled.div`

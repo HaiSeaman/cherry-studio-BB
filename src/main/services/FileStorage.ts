@@ -481,7 +481,12 @@ class FileStorage {
       }
 
       const parentDir = path.dirname(dirPath)
-      const newDirPath = path.join(parentDir, newName)
+      // 剥离路径分隔符并拒绝特殊目录名，防止 "../target" 目录穿越（与 renameFile 对齐）
+      const safeName = path.basename(newName)
+      if (!safeName || safeName === '.' || safeName === '..') {
+        throw new Error(`Invalid directory name: ${newName}`)
+      }
+      const newDirPath = path.join(parentDir, safeName)
 
       // 如果目标目录已存在，抛出错误
       if (fs.existsSync(newDirPath)) {
@@ -1477,11 +1482,14 @@ class FileStorage {
         filename = urlFilename
       }
 
-      // 如果文件名没有后缀，根据Content-Type添加后缀
-      if (isUseContentType || !filename.includes('.')) {
+      // 仅在文件名本身无扩展名时才根据 Content-Type 补后缀，避免出现 clip.mp4.mp4 / clip.mp4.bin
+      if (!path.extname(filename)) {
         const contentType = response.headers.get('Content-Type')
         const ext = this.getExtensionFromMimeType(contentType)
         filename += ext
+      } else if (isUseContentType) {
+        // 保留参数兼容调用方；已有后缀时不再重复追加
+        logger.debug('downloadFile: keep existing extension from filename', { filename })
       }
 
       const uuid = crypto.randomUUID()
@@ -1498,22 +1506,30 @@ class FileStorage {
       if (response.body) {
         const writeStream = fs.createWriteStream(destPath)
         let total = 0
+        let streamFailed = false
         // 流错误必须有监听，否则 destroy(err) 触发 unhandled 'error' 事件使主进程崩溃。
         // 注意：destroy(err) 的 'error' 事件在下一个 tick 才发出，必须等流真正 close 后才能移除监听，
         // 否则 finally 里同步 removeListener 会让事件落到无监听状态（1.2.1 修复因此失效）。
         let drainWaiter: { resolve: () => void; reject: (err: Error) => void } | null = null
         const onStreamError = (err: Error) => {
+          streamFailed = true
           logger.error('downloadFile stream error:', err)
           drainWaiter?.reject(err)
           drainWaiter = null
           fs.promises.unlink(destPath).catch(() => {})
         }
         writeStream.on('error', onStreamError)
-        writeStream.once('close', () => writeStream.removeListener('error', onStreamError))
+        const closedPromise = new Promise<void>((resolve) => {
+          writeStream.once('close', () => {
+            writeStream.removeListener('error', onStreamError)
+            resolve()
+          })
+        })
         try {
           for await (const chunk of response.body) {
             total += chunk.byteLength
             if (total > MAX_DOWNLOAD_BYTES) {
+              streamFailed = true
               writeStream.destroy(new Error('Download exceeds the maximum allowed size'))
               throw new Error(`Download exceeds the maximum allowed size (${MAX_DOWNLOAD_BYTES / MB} MB)`)
             }
@@ -1527,8 +1543,19 @@ class FileStorage {
               })
             }
           }
-        } finally {
           writeStream.end()
+          await closedPromise
+          if (streamFailed) {
+            throw new Error('Download stream failed')
+          }
+        } catch (error) {
+          streamFailed = true
+          if (!writeStream.destroyed) {
+            writeStream.destroy()
+          }
+          await closedPromise
+          await fs.promises.unlink(destPath).catch(() => {})
+          throw error
         }
       }
 

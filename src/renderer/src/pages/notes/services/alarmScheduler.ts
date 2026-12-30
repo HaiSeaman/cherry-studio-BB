@@ -179,12 +179,15 @@ class AlarmScheduler {
       // 否则页面未刷新/已卸载时，同一闹钟在 90 秒窗口内每秒重复入队，关闭后立刻又响
       const firedById = new Map(fresh.filter((a) => a.id != null).map((a) => [a.id, a]))
       this.alarms = this.alarms.map((a) => (a.id != null ? (firedById.get(a.id) ?? a) : a))
-      // 当前无闹钟在响 → 立即响第一个；其余排队（用户点关闭时整批清空）
+      // 当前无闹钟在响 → 立即响第一个；若正在响的是倒计时，则把新到达的普通闹钟标为 resume，
+      // 防止用户关闭倒计时时把期间到点的闹钟一并吞掉
+      const preserveOnTimerDismiss = Boolean(this.currentRinging?.fromTimer)
       this.ringQueue.push(
         ...fresh.map((a) => ({
           label: a.label,
           sound: a.sound,
-          timeText: `${pad2(a.h)}:${pad2(a.m)}:${pad2(a.s)}`
+          timeText: `${pad2(a.h)}:${pad2(a.m)}:${pad2(a.s)}`,
+          ...(preserveOnTimerDismiss ? { resume: true } : {})
         }))
       )
       if (!this.currentRinging) this.ringNext()

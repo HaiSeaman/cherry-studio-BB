@@ -11,8 +11,7 @@ import {
   PictureInPicture2,
   Search,
   Settings2,
-  TextCursorInput,
-  Zap
+  TextCursorInput
 } from 'lucide-react'
 import type { FC } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router-dom'
@@ -24,7 +23,6 @@ import GeneralSettings from './GeneralSettings'
 import MCPSettings from './MCPSettings'
 import { ProviderList } from './ProviderSettings'
 import QuickAssistantSettings from './QuickAssistantSettings'
-import QuickPhraseSettings from './QuickPhraseSettings'
 import SelectionAssistantSettings from './SelectionAssistantSettings/SelectionAssistantSettings'
 import ShortcutSettings from './ShortcutSettings'
 import WebSearchSettings from './WebSearchSettings'
@@ -81,12 +79,6 @@ const SettingsPage: FC = () => {
               {'网络搜索'}
             </MenuItem>
           </MenuItemLink>
-          <MenuItemLink to="/settings/quickphrase">
-            <MenuItem className={isRoute('/settings/quickphrase')}>
-              <Zap size={18} />
-              {'快捷短语'}
-            </MenuItem>
-          </MenuItemLink>
           <MenuItemLink to="/settings/shortcut">
             <MenuItem className={isRoute('/settings/shortcut')}>
               <Command size={18} />
@@ -113,7 +105,6 @@ const SettingsPage: FC = () => {
             <Route path="provider" element={<ProviderList />} />
             <Route path="model" element={<ModelSettings />} />
             <Route path="websearch/*" element={<WebSearchSettings />} />
-            <Route path="quickphrase" element={<QuickPhraseSettings />} />
             <Route path="mcp/*" element={<MCPSettings />} />
             <Route path="general/*" element={<GeneralSettings />} />
             <Route path="display" element={<DisplaySettings />} />

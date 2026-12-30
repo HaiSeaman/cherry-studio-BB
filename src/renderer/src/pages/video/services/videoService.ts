@@ -201,10 +201,16 @@ export async function generateVideo(params: GenerateVideoParams): Promise<Genera
       ...(aspectRatio ? { aspectRatio } : {}),
       ...(effectiveSignal ? { signal: effectiveSignal } : {}),
       onStatus: (status) => {
-        // 进度文案写进块 metadata；生成期间用户可能删除会话导致块不存在，静默忽略
+        // 进度文案写进块 metadata；仅在未完成前更新，防止晚到回调覆盖成功后的视频地址
         void db.message_blocks
-          .update(videoBlock.id, {
-            metadata: { progressText: buildProgressText(status.state, status.elapsedMs) }
+          .get(videoBlock.id)
+          .then((existing) => {
+            if (!existing || existing.status !== MessageBlockStatus.PENDING) {
+              return
+            }
+            return db.message_blocks.update(videoBlock.id, {
+              metadata: { ...existing.metadata, progressText: buildProgressText(status.state, status.elapsedMs) }
+            })
           })
           .catch(() => {})
       }

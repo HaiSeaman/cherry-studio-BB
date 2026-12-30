@@ -228,4 +228,21 @@ describe('闹钟响铃与关闭（全局调度器）', () => {
     expect(alarmScheduler.getRinging()).toBeNull()
     expect(soundOn()).toBe(false)
   })
+
+  it('倒计时响铃期间到点的普通闹钟：关闭倒计时后保留并补响（不被吞掉）', () => {
+    alarmScheduler.setAlarms([alarm({ id: 2, h: 8, m: 0, s: 1, label: '吃药' })])
+    alarmScheduler.fireExternal('泡面好了', 'default')
+    expect(alarmScheduler.getRinging()?.label).toBe('泡面好了')
+
+    // 推进 2 秒越过 08:00:01（避免受前序用例 1ms 定时器相位偏移影响）
+    vi.advanceTimersByTime(2000)
+    alarmScheduler.stopRinging() // 关闭倒计时
+    expect(alarmScheduler.getRinging()).toBeNull()
+
+    vi.advanceTimersByTime(1) // 下一拍补响期间到达的闹钟
+    expect(alarmScheduler.getRinging()?.label).toBe('吃药')
+    expect(soundOn()).toBe(true)
+    alarmScheduler.stopRinging()
+    expect(alarmScheduler.getRinging()).toBeNull()
+  })
 })

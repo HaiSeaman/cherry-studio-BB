@@ -118,10 +118,12 @@ export async function generateHunyuanVideo(
   const intervalMs = Math.max(0, options?.intervalMs ?? VIDEO_POLL_INTERVAL_MS)
   const startedAt = Date.now()
   const timeoutAt = startedAt + (options?.timeoutMs ?? VIDEO_POLL_TIMEOUT_MS)
+  let currentState: 'queued' | 'running' = 'queued'
 
   while (Date.now() < timeoutAt) {
     await abortableDelay(intervalMs, signal)
-    onStatus?.({ state: 'queued', elapsedMs: Date.now() - startedAt })
+    // 保持上一轮已确认的状态，避免界面每 3 秒在「生成中」与「排队中」之间来回闪烁
+    onStatus?.({ state: currentState, elapsedMs: Date.now() - startedAt })
 
     const resp = await callTencentApi('DescribeHunyuanToVideoJob', { JobId: taskId }, secretId, secretKey, signal)
     const status = resp?.Status
@@ -137,9 +139,11 @@ export async function generateHunyuanVideo(
       throw new Error(`腾讯混元视频生成任务失败: ${resp?.ErrorMessage || resp?.Message || status}`)
     }
     if (status === 'RUN') {
+      currentState = 'running'
       onStatus?.({ state: 'running', elapsedMs: Date.now() - startedAt })
+    } else if (status === 'WAIT') {
+      currentState = 'queued'
     }
-    // WAIT 继续等待
   }
   throw new Error('腾讯混元视频生成任务超时（10 分钟），请稍后在历史中查看或重试')
 }

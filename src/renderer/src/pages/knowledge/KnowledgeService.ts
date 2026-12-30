@@ -178,9 +178,8 @@ export const KnowledgeService = {
     if (!base) throw new Error('知识库不存在，无法重建索引')
 
     const files = await this.listFiles(baseId)
-    // 先整体清掉旧切块：切块策略变化后新旧块混存会让检索结果自相矛盾
-    await db.kb_chunks.where('base_id').equals(baseId).delete()
-
+    // 不再提前清空整个库的旧切块：改为单文件向量化成功后在事务内原子替换该文件旧块，
+    // 防止中途断网/配额耗尽导致整个知识库变空且无法回滚
     let rebuilt = 0
     let failed = 0
     for (const file of files) {
@@ -192,7 +191,6 @@ export const KnowledgeService = {
         await db.kb_files.update(file.id, {
           status: 'error',
           error_message: message,
-          chunk_count: 0,
           updated_at: now()
         })
         onProgress?.({ fileId: file.id, baseId, status: 'error', ratio: 1, error_message: message })
@@ -235,22 +233,28 @@ export const KnowledgeService = {
       })
     }
 
-    // 落库（事务保证 chunk 与文件状态原子一致）
+    // 落库（同一事务内先删该文件旧块再批量写入新块，保证失败不丢数据、重跑不重复）
     await db.transaction('rw', db.kb_chunks, db.kb_files, async () => {
       // 处理期间文件已被删除（用户点了删除）则放弃落库，避免产生无主 chunk
       if (!(await db.kb_files.get(file.id))) return
+      await db.kb_chunks.where('file_id').equals(file.id).delete()
       const createdAt = now()
-      for (let i = 0; i < chunks.length; i++) {
-        await db.kb_chunks.add({
-          id: crypto.randomUUID(),
-          base_id: base.id,
-          file_id: file.id,
-          index: chunks[i].index,
-          text: chunks[i].text,
-          vector: vectors[i],
-          source: chunks[i].source,
-          created_at: createdAt
-        })
+      const rows = chunks.map((chunk, i) => ({
+        id: crypto.randomUUID(),
+        base_id: base.id,
+        file_id: file.id,
+        index: chunk.index,
+        text: chunk.text,
+        vector: vectors[i],
+        source: chunk.source,
+        created_at: createdAt
+      }))
+      if (typeof db.kb_chunks.bulkAdd === 'function') {
+        await db.kb_chunks.bulkAdd(rows)
+      } else {
+        for (const row of rows) {
+          await db.kb_chunks.add(row)
+        }
       }
       await db.kb_files.update(file.id, { status: 'ready', chunk_count: chunks.length, updated_at: now() })
     })

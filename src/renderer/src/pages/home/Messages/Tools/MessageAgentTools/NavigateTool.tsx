@@ -10,7 +10,6 @@ const ROUTE_LABELS: Record<string, { icon: string; label: string }> = {
   '/': { icon: '🏠', label: 'Home' },
   '/apps': { icon: '📦', label: 'Mini Apps' },
   '/notes': { icon: '📝', label: '效率助手' },
-  '/habits': { icon: '📅', label: '打卡' },
   '/knowledge': { icon: '📚', label: '知识库' },
 
   // 设置页（与 SettingsPage.tsx 的实际子路由一致）
@@ -21,7 +20,6 @@ const ROUTE_LABELS: Record<string, { icon: string; label: string }> = {
   '/settings/data': { icon: '💾', label: 'Data' },
   '/settings/mcp': { icon: '🔌', label: 'MCP' },
   '/settings/websearch': { icon: '🔍', label: 'Web Search' },
-  '/settings/quickphrase': { icon: '⚡', label: 'Quick Phrases' },
   '/settings/shortcut': { icon: '⌨️', label: 'Shortcuts' },
   '/settings/quickAssistant': { icon: '🪟', label: 'Quick Assistant' },
   '/settings/selectionAssistant': { icon: '✂️', label: 'Selection Assistant' },

@@ -92,7 +92,7 @@ const PaintContent: FC<Props> = ({ topicId, assistantId }) => {
       window.toast.warning('没有可用的生成参数，请先在输入框生成一次图片')
       return
     }
-    const model = findModelByUniqId(last.modelId)
+    const model = findModelByUniqId(last.modelUniqId)
     if (!model) {
       window.toast.warning('上次使用的模型已不存在，请重新选择模型')
       return
@@ -219,12 +219,17 @@ const PaintContent: FC<Props> = ({ topicId, assistantId }) => {
                         <TextTime>{message.createdAt ? dayjs(message.createdAt).format('HH:mm') : ''}</TextTime>
                         <BubbleActions className="bubble-actions">
                           <Tooltip title={'复制提示词'} mouseEnterDelay={0.5}>
-                            <ActionButton onClick={() => handleCopy(textBlock.content, message.id)}>
+                            <ActionButton
+                              type="button"
+                              aria-label="复制提示词"
+                              onClick={() => handleCopy(textBlock.content, message.id)}>
                               {copiedId === message.id ? <Check size={13} /> : <Copy size={13} />}
                             </ActionButton>
                           </Tooltip>
                           <Tooltip title={'编辑提示词并重新生成'} mouseEnterDelay={0.5}>
                             <ActionButton
+                              type="button"
+                              aria-label="编辑提示词并重新生成"
                               onClick={() => {
                                 setEditingId(message.id)
                                 setEditValue(textBlock.content)
@@ -363,7 +368,8 @@ const TextBubble = styled.div`
   background-color: var(--color-background-soft);
   border: 0.5px solid var(--color-border);
 
-  &:hover .bubble-actions {
+  &:hover .bubble-actions,
+  &:focus-within .bubble-actions {
     opacity: 1;
   }
 `
@@ -395,9 +401,12 @@ const BubbleActions = styled.div`
   transition: opacity 0.2s;
 `
 
-const ActionButton = styled.div`
+const ActionButton = styled.button`
   width: 22px;
   height: 22px;
+  padding: 0;
+  border: none;
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -408,6 +417,10 @@ const ActionButton = styled.div`
   &:hover {
     color: var(--color-text);
     background-color: var(--color-background);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
   }
 `
 

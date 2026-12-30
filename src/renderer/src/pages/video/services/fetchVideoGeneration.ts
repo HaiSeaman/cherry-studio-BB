@@ -24,6 +24,8 @@ function extractHostname(url: string): string {
   }
 }
 
+const DASHSCOPE_HOSTS = ['dashscope.aliyuncs.com', 'dashscope-intl.aliyuncs.com', 'dashscope-us.aliyuncs.com']
+
 /** 识别服务商对应的视频适配器；未适配返回 null */
 export function resolveVideoAdapter(
   provider: Provider
@@ -31,7 +33,8 @@ export function resolveVideoAdapter(
   const id = provider?.id || ''
   const host = extractHostname(provider?.apiHost || '')
 
-  if (id === 'dashscope' || host.includes('aliyuncs.com')) {
+  // 与 dashscopeImage 保持同一域名白名单，避免误路由阿里云上的普通 OpenAI 中转
+  if (id === 'dashscope' || DASHSCOPE_HOSTS.includes(host) || host.endsWith('.maas.aliyuncs.com')) {
     return { name: 'DashScopeVideo', run: generateDashScopeVideo }
   }
   if (id === 'doubao' || host.endsWith('.volces.com')) {

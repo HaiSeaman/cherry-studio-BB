@@ -20,6 +20,8 @@ export interface WebSearchState {
 export interface RuntimeState {
   avatar: string
   generating: boolean
+  /** 视频生成状态放在 Redux 瞬态切片，避免切走视频助手卸载组件后丢失生成锁 */
+  videoGenerating: boolean
   /** whether the minapp popup is shown */
   minappShow: boolean
   /** the minapps that are opened and should be keep alive */
@@ -43,6 +45,7 @@ export interface ExportState {
 const initialState: RuntimeState = {
   avatar: UserAvatar,
   generating: false,
+  videoGenerating: false,
   minappShow: false,
   openedKeepAliveMinapps: [],
   openedOneOffMinapp: null,
@@ -74,6 +77,9 @@ const runtimeSlice = createSlice({
     },
     setGenerating: (state, action: PayloadAction<boolean>) => {
       state.generating = action.payload
+    },
+    setVideoGenerating: (state, action: PayloadAction<boolean>) => {
+      state.videoGenerating = action.payload
     },
     setMinappShow: (state, action: PayloadAction<boolean>) => {
       state.minappShow = action.payload
@@ -136,6 +142,7 @@ const runtimeSlice = createSlice({
 export const {
   setAvatar,
   setGenerating,
+  setVideoGenerating,
   setMinappShow,
   setOpenedKeepAliveMinapps,
   setOpenedOneOffMinapp,

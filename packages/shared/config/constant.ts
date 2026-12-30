@@ -1,5 +1,4 @@
 import { codeLanguages } from './code-languages'
-import type { VoiceInputConfig } from './types'
 
 export const imageExts = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp']
 export const videoExts = ['.mp4', '.avi', '.mov', '.wmv', '.flv', '.mkv']
@@ -238,15 +237,6 @@ export const DEFAULT_SHORTCUTS = [
     system: true
   },
   {
-    //全局语音输入（按住 Ctrl+` 说话，松开打字；由 uiohook 键盘钩子实现，不走 globalShortcut）
-    // 注意：必须写成 'Ctrl' 而非 'CommandOrControl'，见 keyboardHook.ts 的 KEYCODE_MAP 说明
-    key: 'voice_input',
-    shortcut: ['Ctrl', '`'],
-    editable: true,
-    enabled: true,
-    system: true
-  },
-  {
     key: 'new_topic',
     shortcut: ['CommandOrControl', 'N'],
     editable: true,
@@ -343,16 +333,9 @@ export const DEFAULT_SHORTCUTS = [
  *    NOT user-editable, and migrate 48 rewrote system=true for nearly everything;
  * 3. appends missing defaults (e.g. newly added "screenshot").
  *
- * User-editable fields (`shortcut`, `enabled`) are preserved — with one exception:
- * `voice_input` is pinned to Ctrl+`, so a legacy Win+Shift+` entry is upgraded.
+ * User-editable fields (`shortcut`, `enabled`) are preserved.
  * The input list is never mutated.
  */
-/** 语音输入快捷键的历史默认值，用于把老配置升级到写死的 Ctrl+` */
-const LEGACY_VOICE_INPUT_SHORTCUT = ['Meta', 'Shift', '`']
-
-const isSameShortcut = (a: string[] | undefined, b: string[]): boolean =>
-  !!a && a.length === b.length && a.every((key, i) => key === b[i])
-
 export const mergeDefaultShortcuts = <
   T extends { key: string; shortcut?: string[]; system: boolean; editable: boolean }
 >(
@@ -365,14 +348,11 @@ export const mergeDefaultShortcuts = <
     if (seen.has(s.key)) continue
     seen.add(s.key)
     const def = byDefault.get(s.key)
+    // 移除已下线的历史快捷键（如 voice_input），避免老用户设置页残留失效条目
+    if (!def) continue
     let next = s
-    if (def && (s.system !== def.system || s.editable !== def.editable)) {
+    if (s.system !== def.system || s.editable !== def.editable) {
       next = { ...s, system: def.system, editable: def.editable }
-    }
-    // 语音输入的快捷键已写死为 Ctrl+`：把仍是旧默认值（Win+Shift+`）的老配置一并升级，
-    // 否则存量用户永远停留在已被删除的旧组合上。用户自定义的组合保持不动。
-    if (def && s.key === 'voice_input' && isSameShortcut(s.shortcut, LEGACY_VOICE_INPUT_SHORTCUT)) {
-      next = { ...next, shortcut: [...def.shortcut] }
     }
     merged.push(next)
   }
@@ -402,11 +382,3 @@ export const defaultByPassRules = 'localhost,127.0.0.1,::1'
 export const HOME_CHERRY_DIR = '.cherrystudio'
 
 export const APP_NAME = 'Cherry Studio'
-
-/** 语音输入默认配置：三家服务商密钥留空，模型名给官方推荐默认值 */
-export const DEFAULT_VOICE_INPUT_CONFIG: VoiceInputConfig = {
-  provider: 'qwen',
-  qwen: { apiKey: '', model: 'qwen-audio-3.0-asr-flash-streaming' },
-  doubao: { apiKey: '', resourceId: 'volc.seedasr.sauc.duration' },
-  tencent: { appid: '', secretId: '', secretKey: '', engineModel: '16k_zh' }
-}

@@ -1,7 +1,7 @@
 # Cherry Studio BB · Code Wiki
 
 > 本 Wiki 基于 2026-08 对仓库源码的静态分析生成，基线版本 **v1.6.1**（fork：`CherryHQ/cherry-studio` 的中文增强分支 `Cherry-Studio-BB`）。
-> 2026-09 起随版本增量维护（闹钟 / 语音输入 / FM 电台 / 打包链路 / 知识库检索链路 / 桌面助手挂件等），当前对应 **v1.12.2**。
+> 2026-09 起随版本增量维护（闹钟 / 语音输入 / FM 电台 / 打包链路 / 知识库检索链路 / 桌面助手挂件等），当前对应 **v1.13.0**。
 
 ## v1.10.3 文档变更
 
@@ -98,6 +98,19 @@
 | [07-依赖关系](./07-依赖关系.md) | 无变更（未增删依赖） |
 | [08-构建运行与测试](./08-构建运行与测试.md) | 补 v1.12.2 验证与打包记录（测试规模 260 文件 / 3933 通过、音乐测试 7 文件 70 用例、1.12.2 产物） |
 
+## v1.13.0 文档变更（下线三大模块 + P0 稳定性与安全修复 + 生图 / 生视频排版优化）
+
+| 文档 | 变更 |
+|---|---|
+| [01-项目概览](./01-项目概览.md) | 版本号更新为 1.13.0；移除打卡与全局语音输入现行条目并标记为已下线；Dexie 升至 v18、persist 升至 v6、测试规模更新为 3655；时间线补 v1.13.0 |
+| [02-整体架构](./02-整体架构.md) | 补 `persist:webview` 独立最小权限白名单、`webSecurity`/`allowRunningInsecureContent` 与安全退出清理说明 |
+| [03-主进程模块](./03-主进程模块.md) | 更新 `index.ts`、`BackupManager`、`FileStorage`、`AutomationService` 安全加固记录；§2.6 全局语音输入标记为 v1.13.0 已整体移除 |
+| [04-渲染进程模块](./04-渲染进程模块.md) | 下线 `/habits` 路由、`pages/habits/`、`QuickPhraseSettings`、`QuickPhraseService`、`useVoiceInput`；补 `pages/paint/`、`pages/video/`、`pages/knowledge/`、`pages/notes/`、`StreamProcessingService`、`FileManager`、`ThinkingBlock` 与 `HomeWindow` 修复 |
+| [05-AI核心体系](./05-AI核心体系.md) | 补 `AiProvider` Gemini 编辑透传、视频轮询防闪烁与中止取消、以及 `messageThunk` 队列/事务/唯一键修复 |
+| [06-数据存储与状态管理](./06-数据存储与状态管理.md) | persist `version` 5→6、`devTools` 仅 dev、`runtime.videoGenerating`、移除 `voice_input`/`voiceInput` 配置；Dexie 17→18，移除 `quick_phrases`/`habits`/`habit_records` 三表并列入已废弃；`BackupManager` 写流 error 与跳过外部软链 |
+| [07-依赖关系](./07-依赖关系.md) | `koffi` 与 `uiohook-napi` 标记为 v1.13.0 已卸载 |
+| [08-构建运行与测试](./08-构建运行与测试.md) | 移除 `koffi` 解包与 `copyKoffiNativeBinding` 说明、移除打卡测试约定、更新 `knowledgeRebuild.test.ts` 与 v1.13.0 验证记录（233 文件 / 3655 通过） |
+
 ## 文档目录
 
 | 编号 | 文档 | 内容 |
@@ -121,7 +134,7 @@
 │  ├─ index.ts 启动编排            ├─ React 19 + Redux Toolkit │
 │  ├─ services/* 30+ 服务         ├─ pages/home 聊天工作台      │
 │  ├─ ipc.ts IPC 注册中心          ├─ aiCore → @cherrystudio/ai-core
-│  └─ mcpServers 内置MCP           ├─ Dexie (IndexedDB v17)    │
+│  └─ mcpServers 内置MCP           ├─ Dexie (IndexedDB v18)    │
 │                                 └─ 5 个 HTML 多入口窗口       │
 │         ▲│ invoke/handle (IpcChannel 枚举, packages/shared)   │
 │         │▼                                                   │

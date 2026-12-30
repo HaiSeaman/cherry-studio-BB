@@ -27,8 +27,8 @@ export type PaintGenerationParams = {
   batchSize: number
   /** 中止信号（点击「停止生成」时触发） */
   signal?: AbortSignal
-  /** 流式回调 */
-  onChunkReceived: (chunk: Chunk) => void
+  /** 流式回调（允许异步，确保落盘与落库完成后再结束生成状态） */
+  onChunkReceived: (chunk: Chunk) => void | Promise<void>
 }
 
 /**
@@ -65,8 +65,8 @@ export async function fetchPaintGeneration({
   // 与 AiProvider 内部判定标准一致：按 provider.type 识别 Gemini 官方接口
   const isGemini = isGeminiOfficialImageModel(model, providerWithRotatedKey.type)
 
-  onChunkReceived({ type: ChunkType.LLM_RESPONSE_CREATED })
-  onChunkReceived({ type: ChunkType.IMAGE_CREATED })
+  await onChunkReceived({ type: ChunkType.LLM_RESPONSE_CREATED })
+  await onChunkReceived({ type: ChunkType.IMAGE_CREATED })
 
   let images: string[]
   if (inputImages.length > 0) {
@@ -77,6 +77,7 @@ export async function fetchPaintGeneration({
       inputImages,
       imageSize,
       ...(isGemini && aspectRatio ? { aspectRatio } : {}),
+      ...(isGemini && personGeneration ? { personGeneration: personGeneration as PersonGeneration } : {}),
       ...(signal ? { signal } : {})
     })
   } else {
@@ -98,7 +99,7 @@ export async function fetchPaintGeneration({
   }
 
   const imageType = images[0]?.startsWith('data:') ? 'base64' : 'url'
-  onChunkReceived({
+  await onChunkReceived({
     type: ChunkType.IMAGE_COMPLETE,
     image: { type: imageType, images }
   })
@@ -112,8 +113,8 @@ export async function fetchPaintGeneration({
       time_completion_millsec: 0
     }
   }
-  onChunkReceived({ type: ChunkType.BLOCK_COMPLETE, response: imageResponse })
-  onChunkReceived({ type: ChunkType.LLM_RESPONSE_COMPLETE, response: imageResponse })
+  await onChunkReceived({ type: ChunkType.BLOCK_COMPLETE, response: imageResponse })
+  await onChunkReceived({ type: ChunkType.LLM_RESPONSE_COMPLETE, response: imageResponse })
 
   return images
   // 错误统一上抛（不在此发 ERROR chunk），调用方负责错误展示与状态更新

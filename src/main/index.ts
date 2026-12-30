@@ -100,6 +100,8 @@ const sanitizeWebviewPreferences = (
   webPreferences.nodeIntegrationInSubFrames = false
   webPreferences.contextIsolation = true
   webPreferences.sandbox = true
+  webPreferences.webSecurity = true
+  webPreferences.allowRunningInsecureContent = false
   logger.debug('will-attach-webview sanitized', { src: params.src })
 }
 
@@ -132,7 +134,7 @@ app.on('web-contents-created', (_, webContents) => {
 
 // H4：会话权限白名单（默认 deny）。
 // 仅放行产品功能确实需要的低危权限：
-//  - media/clipboard-read：语音输入录音、快速助手读取剪贴板（defaultSession）
+//  - media/clipboard-read：音视频媒体与快速助手读取剪贴板（defaultSession）
 //  - geolocation/fullscreen/notifications/openExternal：小程序与主窗口常见需求
 // 其余（hid/serial/usb/midi/pointerLock/display-capture 等）一律拒绝。
 const ALLOWED_PERMISSIONS = new Set<string>([
@@ -146,18 +148,21 @@ const ALLOWED_PERMISSIONS = new Set<string>([
   'openExternal'
 ])
 
-function isPermissionAllowed(permission: string): boolean {
-  return ALLOWED_PERMISSIONS.has(permission)
-}
+// 小程序 webview 独立最小权限白名单：默认不静默授予剪贴板读取、音视频设备、定位与外部协议跳转
+const ALLOWED_WEBVIEW_PERMISSIONS = new Set<string>(['fullscreen', 'clipboard-sanitized-write', 'notifications'])
 
 function configureSessionPermissions(): void {
   // defaultSession 承载主窗口/挂件/快速助手；persist:webview 承载小程序 webview
-  for (const sess of [session.defaultSession, session.fromPartition('persist:webview')]) {
-    sess.setPermissionRequestHandler((_wc, permission, callback) => {
-      callback(isPermissionAllowed(permission))
-    })
-    sess.setPermissionCheckHandler((_wc, permission) => isPermissionAllowed(permission))
-  }
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(ALLOWED_PERMISSIONS.has(permission))
+  })
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.has(permission))
+
+  const webviewSession = session.fromPartition('persist:webview')
+  webviewSession.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(ALLOWED_WEBVIEW_PERMISSIONS.has(permission))
+  })
+  webviewSession.setPermissionCheckHandler((_wc, permission) => ALLOWED_WEBVIEW_PERMISSIONS.has(permission))
 }
 
 // in production mode, handle uncaught exception and unhandled rejection globally
@@ -288,7 +293,12 @@ if (!app.requestSingleInstanceLock()) {
     optimizer.watchWindowShortcuts(window)
   })
 
-  app.on('before-quit', () => {
+  let cleanupDone = false
+  app.on('before-quit', (event) => {
+    // 若其他监听器（如 App_SetStopQuitApp）已阻止退出，不再标记退出或销毁划词/截图服务
+    if (event.defaultPrevented) {
+      return
+    }
     app.isQuitting = true
     if (selectionService) {
       selectionService.quit()
@@ -296,13 +306,23 @@ if (!app.requestSingleInstanceLock()) {
     screenshotService.quit()
   })
 
-  app.on('will-quit', async () => {
-    try {
-      automationService.destroy()
-      await mcpService.cleanup()
-    } catch (error) {
-      logger.warn('Error cleaning up services:', error as Error)
+  app.on('will-quit', (event) => {
+    if (cleanupDone) {
+      return
     }
-    logger.finish()
+    // Electron 不等待 async will-quit，先拦截一次等 MCP 等异步清理完成后再真正退出
+    event.preventDefault()
+    void (async () => {
+      try {
+        automationService.destroy()
+        await mcpService.cleanup()
+      } catch (error) {
+        logger.warn('Error cleaning up services:', error as Error)
+      } finally {
+        cleanupDone = true
+        logger.finish()
+        app.quit()
+      }
+    })()
   })
 }

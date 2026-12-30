@@ -22,16 +22,8 @@ export class DexieMessageDataSource implements MessageDataSource {
     blocks: MessageBlock[]
   }> {
     try {
-      const topic = await db.transaction('rw', db.topics, async () => {
-        // get-then-add inside a single transaction so two windows fetching the
-        // same brand-new topic cannot race into a ConstraintError.
-        const existing = await db.topics.get(topicId)
-        if (!existing) {
-          await db.topics.add({ id: topicId, messages: [] })
-          return { id: topicId, messages: [] }
-        }
-        return existing
-      })
+      // 只读查询不隐式创建空话题，避免删除话题后被并发加载复活成幽灵记录
+      const topic = await db.topics.get(topicId)
       const messages = topic?.messages || []
 
       if (messages.length === 0) {
@@ -189,10 +181,7 @@ export class DexieMessageDataSource implements MessageDataSource {
         // Delete blocks and collect associated files
         if (blockIds.length > 0) {
           const blocks = await db.message_blocks.where('id').anyOf(blockIds).toArray()
-          files = blocks
-            .filter((block) => block.type === 'file' || block.type === 'image')
-            .map((block: any) => block.file)
-            .filter((file) => file !== undefined)
+          files = FileManager.extractBlockFileIds(blocks)
 
           await db.message_blocks.bulkDelete(blockIds)
         }
@@ -204,7 +193,7 @@ export class DexieMessageDataSource implements MessageDataSource {
 
       // Delete files outside the transaction (IPC/disk IO)
       if (!isEmpty(files)) {
-        await Promise.all(files.map((file) => FileManager.deleteFile(file.id, false)))
+        await FileManager.deleteFileIds(files)
       }
 
       store.dispatch(updateTopicUpdatedAt({ topicId }))
@@ -236,10 +225,7 @@ export class DexieMessageDataSource implements MessageDataSource {
         // Delete blocks and collect associated files
         if (allBlockIds.length > 0) {
           const blocks = await db.message_blocks.where('id').anyOf(allBlockIds).toArray()
-          files = blocks
-            .filter((block) => block.type === 'file' || block.type === 'image')
-            .map((block: any) => block.file)
-            .filter((file) => file !== undefined)
+          files = FileManager.extractBlockFileIds(blocks)
 
           await db.message_blocks.bulkDelete(allBlockIds)
         }
@@ -251,7 +237,7 @@ export class DexieMessageDataSource implements MessageDataSource {
 
       // Delete files outside the transaction (IPC/disk IO)
       if (!isEmpty(files)) {
-        await Promise.all(files.map((file) => FileManager.deleteFile(file.id, false)))
+        await FileManager.deleteFileIds(files)
       }
 
       store.dispatch(updateTopicUpdatedAt({ topicId }))
@@ -296,19 +282,15 @@ export class DexieMessageDataSource implements MessageDataSource {
     try {
       if (blockIds.length === 0) return
 
-      // Get blocks to find associated files
+      // 先删 DB 块记录，再清理物理文件（避免磁盘已删但 DB 删除失败造成坏引用）
       const blocks = await db.message_blocks.where('id').anyOf(blockIds).toArray()
-      const files = blocks
-        .filter((block) => block.type === 'file' || block.type === 'image')
-        .map((block: any) => block.file)
-        .filter((file) => file !== undefined)
-
-      // Clean up files
-      if (!isEmpty(files)) {
-        await Promise.all(files.map((file) => FileManager.deleteFile(file.id, false)))
-      }
+      const fileIds = FileManager.extractBlockFileIds(blocks)
 
       await db.message_blocks.bulkDelete(blockIds)
+
+      if (fileIds.length > 0) {
+        await FileManager.deleteFileIds(fileIds)
+      }
     } catch (error) {
       logger.error('Failed to delete blocks:', error as Error)
       throw error
@@ -334,10 +316,7 @@ export class DexieMessageDataSource implements MessageDataSource {
         // Get blocks and extract file info
         if (blockIds.length > 0) {
           const blocks = await db.message_blocks.where('id').anyOf(blockIds).toArray()
-          files = blocks
-            .filter((block) => block.type === 'file' || block.type === 'image')
-            .map((block: any) => block.file)
-            .filter((file) => file !== undefined)
+          files = FileManager.extractBlockFileIds(blocks)
 
           // Delete blocks
           await db.message_blocks.bulkDelete(blockIds)
@@ -349,7 +328,7 @@ export class DexieMessageDataSource implements MessageDataSource {
 
       // Delete files outside the transaction (IPC/disk IO)
       if (!isEmpty(files)) {
-        await Promise.all(files.map((file) => FileManager.deleteFile(file.id, false)))
+        await FileManager.deleteFileIds(files)
       }
 
       store.dispatch(updateTopicUpdatedAt({ topicId }))

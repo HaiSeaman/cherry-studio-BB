@@ -3,7 +3,8 @@ import type { Model } from '@renderer/types'
 
 /** 上一次生成参数（用于重新生成 / 编辑后重生成） */
 export type PaintLastGeneration = {
-  modelId: string
+  /** 使用 getModelUniqId 生成的唯一模型标识（含 id 与 provider），供 findModelByUniqId 精确匹配 */
+  modelUniqId: string
   prompt: string
   imageSize: string
   aspectRatio?: string

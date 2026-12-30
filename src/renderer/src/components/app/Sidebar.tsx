@@ -16,7 +16,6 @@ import { isEmoji } from '@renderer/utils'
 import { Avatar, Tooltip } from 'antd'
 import {
   BookOpen,
-  CalendarCheck2,
   LayoutGrid,
   MessageSquare,
   Minus,
@@ -197,7 +196,6 @@ const MainMenus: FC = () => {
     assistants: <MessageSquare size={18} className="icon" />,
     minapp: <LayoutGrid size={18} className="icon" />,
     notes: <StickyNote size={18} className="icon" />,
-    habits: <CalendarCheck2 size={18} className="icon" />,
     knowledge: <BookOpen size={18} className="icon" />
   }
 
@@ -205,7 +203,6 @@ const MainMenus: FC = () => {
     assistants: '/',
     minapp: '/apps',
     notes: '/notes',
-    habits: '/habits',
     knowledge: '/knowledge'
   }
 

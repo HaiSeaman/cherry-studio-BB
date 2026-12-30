@@ -453,6 +453,8 @@ export type EditImageParams = {
   imageSize?: string
   /** Gemini 官方宽高比（如 16:9、3:2），仅 Gemini 图像模型使用 */
   aspectRatio?: string
+  /** Gemini 人物生成模式，仅 Gemini 图像模型使用 */
+  personGeneration?: PersonGeneration
   /** 中止信号 */
   signal?: AbortSignal
 }
@@ -474,7 +476,7 @@ export type TranslateLanguage = {
   emoji: string
 }
 
-export type SidebarIcon = 'assistants' | 'minapp' | 'notes' | 'habits' | 'knowledge'
+export type SidebarIcon = 'assistants' | 'minapp' | 'notes' | 'knowledge'
 
 export type ExternalToolResult = {
   mcpTools?: MCPTool[]

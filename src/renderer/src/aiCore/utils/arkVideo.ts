@@ -12,6 +12,7 @@
  */
 
 import { loggerService } from '@logger'
+import { isAbortError } from '@renderer/utils/error'
 
 import { abortableDelay } from './dashscopeImage'
 import {
@@ -107,11 +108,13 @@ export async function generateArkVideo(
   try {
     return await pollTask({ taskUrl, apiKey, taskId: String(taskId), signal, onStatus, options })
   } catch (error) {
-    // 停止轮询时尽力删除远端任务，避免继续扣费
-    void fetch(`${taskUrl}/${taskId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${apiKey}` }
-    }).catch(() => {}) // fire-and-forget
+    // 仅在用户主动中止时尝试取消远端任务，避免偶发网络抖动误杀已计费任务
+    if (isAbortError(error)) {
+      void fetch(`${taskUrl}/${taskId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${apiKey}` }
+      }).catch(() => {}) // fire-and-forget
+    }
     throw error
   }
 }
@@ -128,10 +131,12 @@ async function pollTask(args: {
   const intervalMs = Math.max(0, options?.intervalMs ?? VIDEO_POLL_INTERVAL_MS)
   const startedAt = Date.now()
   const timeoutAt = startedAt + (options?.timeoutMs ?? VIDEO_POLL_TIMEOUT_MS)
+  let currentState: 'queued' | 'running' = 'queued'
 
   while (Date.now() < timeoutAt) {
     await abortableDelay(intervalMs, signal)
-    onStatus?.({ state: 'queued', elapsedMs: Date.now() - startedAt })
+    // 保持上一轮已确认的状态，避免界面每 3 秒在「生成中」与「排队中」之间来回闪烁
+    onStatus?.({ state: currentState, elapsedMs: Date.now() - startedAt })
 
     const response = await fetch(`${taskUrl}/${taskId}`, {
       headers: { Authorization: `Bearer ${apiKey}` },
@@ -155,9 +160,11 @@ async function pollTask(args: {
       throw new Error(`火山引擎视频生成任务失败: ${message}`)
     }
     if (status === 'running') {
+      currentState = 'running'
       onStatus?.({ state: 'running', elapsedMs: Date.now() - startedAt })
+    } else if (status === 'queued') {
+      currentState = 'queued'
     }
-    // queued 继续等待
   }
   throw new Error('火山引擎视频生成任务超时（10 分钟），请稍后在历史中查看或重试')
 }

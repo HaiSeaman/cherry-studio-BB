@@ -287,6 +287,7 @@ class BackupManager {
 
       await new Promise<void>((resolve, reject) => {
         output.on('close', () => resolve())
+        output.on('error', reject)
         archive.on('error', reject)
         archive.on('warning', (err: any) => {
           if (err.code !== 'ENOENT') {
@@ -1008,10 +1009,11 @@ class BackupManager {
       }
 
       if (options.sourceRootRealPath && !isPathInside(targetRealPath, options.sourceRootRealPath)) {
-        logger.warn('[BackupManager] Dereferencing symlink outside source root during backup copy', context)
-      } else {
-        logger.info('[BackupManager] Dereferencing symlink during backup copy', context)
+        // 拒绝将指向源目录外部的符号链接打包进备份（防止敏感文件被上传至 WebDAV/S3）
+        logger.warn('[BackupManager] Skipping symlink pointing outside source root during backup copy', context)
+        return null
       }
+      logger.info('[BackupManager] Dereferencing symlink during backup copy', context)
       return targetStats
     } catch (error) {
       this.logSkippedSymlink(sourcePath, error)

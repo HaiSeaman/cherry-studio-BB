@@ -469,7 +469,7 @@ export default class AiProvider {
    * Gemini 图像模型（Google 官方接口）走官方 imageConfig.aspectRatio（且不传像素 size）
    */
   private async modernEditImage(params: EditImageParams, providerConfig: ProviderConfig): Promise<string[]> {
-    const { model, prompt, inputImages, mask, imageSize, aspectRatio, signal } = params
+    const { model, prompt, inputImages, mask, imageSize, aspectRatio, personGeneration, signal } = params
 
     const executor = await createExecutor<AppProviderSettingsMap>(
       providerConfig.providerId,
@@ -480,6 +480,10 @@ export default class AiProvider {
     const isGemini = isGeminiImageModelId(model) && this.actualProvider.type === 'gemini'
 
     if (isGemini) {
+      const imageConfig = {
+        ...(aspectRatio && { aspectRatio }),
+        ...(imageSize && { imageSize })
+      }
       const result = await executor.generateImage({
         model,
         prompt: {
@@ -489,7 +493,8 @@ export default class AiProvider {
         },
         providerOptions: {
           google: {
-            imageConfig: aspectRatio ? { aspectRatio } : undefined
+            ...(Object.keys(imageConfig).length > 0 && { imageConfig }),
+            ...(personGeneration && { personGeneration })
           }
         },
         ...(signal && { abortSignal: signal })

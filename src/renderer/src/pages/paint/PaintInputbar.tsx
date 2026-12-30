@@ -139,6 +139,11 @@ const PaintInputbar: FC<Props> = ({ topicId, assistantId, onTopicChange }) => {
         return
       }
       setAspectRatio(value)
+      // 非 Gemini 模型选「自动」档位时不会下发尺寸参数，自动切到 1K 确保自定义比例生效
+      if (!isGemini && resolutionTier === 'auto' && !customPixel) {
+        setResolutionTier('1K')
+        window.toast.info('已自动切换到 1K 档位以应用自定义宽高比')
+      }
     } else {
       const match = /^(\d+)x(\d+)$/i.exec(value)
       if (!match || Number(match[1]) === 0 || Number(match[2]) === 0) {
@@ -186,10 +191,10 @@ const PaintInputbar: FC<Props> = ({ topicId, assistantId, onTopicChange }) => {
       if (result.topic && onTopicChange) {
         onTopicChange(result.topic)
       }
-      // 记录本次生成参数（供重新生成 / 编辑重生成使用）
+      // 记录本次生成参数（供重新生成 / 编辑重生成使用；存 getModelUniqId 以便精确还原服务商）
       dispatch(
         setLastGeneration({
-          modelId: model.id,
+          modelUniqId: getModelUniqId(model),
           prompt: params.prompt,
           imageSize: params.imageSize,
           ...(params.aspectRatio ? { aspectRatio: params.aspectRatio } : {}),
@@ -253,7 +258,7 @@ const PaintInputbar: FC<Props> = ({ topicId, assistantId, onTopicChange }) => {
     if (!last || isGenerating) {
       return
     }
-    const model = findModelByUniqId(last.modelId)
+    const model = findModelByUniqId(last.modelUniqId)
     if (!model) {
       window.toast.warning('上次使用的模型已不存在，请重新选择模型')
       return
@@ -410,13 +415,22 @@ const PaintInputbar: FC<Props> = ({ topicId, assistantId, onTopicChange }) => {
           placeholder={'描述你想要的画面，例如：一只在月光下奔跑的银白色狐狸，森林，超现实主义风格'}
           autoSize={{ minRows: 2, maxRows: 6 }}
           disabled={isGenerating}
+          onPressEnter={(e) => {
+            if (!e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              handleGenerate()
+            }
+          }}
         />
         {uploadedImages.length > 0 && (
           <UploadPreview>
             {uploadedImages.map((img, index) => (
               <PreviewItem key={index}>
                 <img src={img} alt={`参考图${index + 1}`} />
-                <PreviewClose onClick={() => setUploadedImages((prev) => prev.filter((_, i) => i !== index))}>
+                <PreviewClose
+                  type="button"
+                  aria-label={`移除参考图${index + 1}`}
+                  onClick={() => setUploadedImages((prev) => prev.filter((_, i) => i !== index))}>
                   ×
                 </PreviewClose>
               </PreviewItem>
@@ -463,7 +477,7 @@ const PaintInputbar: FC<Props> = ({ topicId, assistantId, onTopicChange }) => {
             <Button
               icon={enhancing ? <Loader2 size={16} className="spin" /> : <Sparkles size={16} />}
               onClick={handleEnhance}
-              disabled={!prompt.trim() || isGenerating}>
+              disabled={!prompt.trim() || isGenerating || enhancing}>
               {'优化提示词'}
             </Button>
           </Tooltip>
@@ -586,12 +600,14 @@ const PreviewItem = styled.div`
   }
 `
 
-const PreviewClose = styled.div`
+const PreviewClose = styled.button`
   position: absolute;
   top: 2px;
   right: 2px;
   width: 16px;
   height: 16px;
+  padding: 0;
+  border: none;
   line-height: 14px;
   text-align: center;
   font-size: 12px;
@@ -604,6 +620,7 @@ const PreviewClose = styled.div`
 const ButtonRow = styled.div`
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 8px;
 `

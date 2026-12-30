@@ -19,13 +19,15 @@ const ThinkingBlock: React.FC<Props> = ({ block }) => {
   const [copied, setCopied] = useTemporaryValue(false, 2000)
   const { messageFont, fontSize, thoughtAutoCollapse } = useSettings()
   const [activeKey, setActiveKey] = useState<'thought' | ''>(thoughtAutoCollapse ? '' : 'thought')
+  const userToggledRef = useRef(false)
 
   const isThinking = useMemo(() => block.status === MessageBlockStatus.STREAMING, [block.status])
 
   useEffect(() => {
     if (thoughtAutoCollapse) {
       setActiveKey('')
-    } else {
+    } else if (!userToggledRef.current) {
+      // 用户未手动折叠过才自动展开，避免流结束时把已手动收起的思考块强制弹开
       setActiveKey('thought')
     }
   }, [isThinking, thoughtAutoCollapse])
@@ -53,7 +55,10 @@ const ThinkingBlock: React.FC<Props> = ({ block }) => {
     <CollapseContainer
       activeKey={activeKey}
       size="small"
-      onChange={() => setActiveKey((key) => (key ? '' : 'thought'))}
+      onChange={() => {
+        userToggledRef.current = true
+        setActiveKey((key) => (key ? '' : 'thought'))
+      }}
       className="message-thought-container"
       ghost
       items={[
@@ -113,17 +118,20 @@ const ThinkingTimeSeconds = memo(
     // The actual blockThinkingTime is only applied once thinking completes (isThinking = false),
     // which prevents a race condition from inflating the initial display value.
     const [displayTime, setDisplayTime] = useState(isThinking ? 0 : normalizeThinkingTime(blockThinkingTime))
-
+    const startTimeRef = useRef<number | null>(null)
     const timer = useRef<NodeJS.Timeout | null>(null)
 
     useEffect(() => {
       if (isThinking) {
+        startTimeRef.current ??= Date.now()
         if (!timer.current) {
+          // 基于墙钟差值计算用时，避免后台定时器节流导致累加漂移，并降到 250ms 减少无效重渲染
           timer.current = setInterval(() => {
-            setDisplayTime((prev) => prev + 100)
-          }, 100)
+            setDisplayTime(Date.now() - (startTimeRef.current ?? Date.now()))
+          }, 250)
         }
       } else {
+        startTimeRef.current = null
         if (timer.current) {
           clearInterval(timer.current)
           timer.current = null
@@ -141,7 +149,7 @@ const ThinkingTimeSeconds = memo(
 
     const thinkingTimeSeconds = useMemo(() => {
       const safeTime = normalizeThinkingTime(displayTime)
-      return ((safeTime < 1000 ? 100 : safeTime) / 1000).toFixed(1)
+      return ((safeTime < 100 ? 100 : safeTime) / 1000).toFixed(1)
     }, [displayTime])
 
     const label = isThinking

@@ -2,6 +2,7 @@ import { loggerService } from '@logger'
 import db from '@renderer/databases'
 import { fetchMessagesSummary } from '@renderer/services/ApiService'
 import { EVENT_NAMES, EventEmitter } from '@renderer/services/EventService'
+import FileManager from '@renderer/services/FileManager'
 import { safeDeleteFiles } from '@renderer/services/MessagesService'
 import store from '@renderer/store'
 import { updateTopic } from '@renderer/store/assistants'
@@ -10,8 +11,6 @@ import { newMessagesActions, selectMessagesForTopic } from '@renderer/store/newM
 import { setNewlyRenamedTopics, setRenamingTopics } from '@renderer/store/runtime'
 import { loadTopicMessagesThunk } from '@renderer/store/thunk/messageThunk'
 import type { Assistant, FileMetadata, Topic } from '@renderer/types'
-import type { FileMessageBlock, ImageMessageBlock } from '@renderer/types/newMessage'
-import { MessageBlockType } from '@renderer/types/newMessage'
 import { abortCompletion } from '@renderer/utils/abortController'
 import { findMainTextBlocks } from '@renderer/utils/messageUtils/find'
 import { truncateText } from '@renderer/utils/naming'
@@ -261,8 +260,8 @@ export const TopicManager = {
   async clearTopicMessages(id: string): Promise<void> {
     // 中止在途流：清空消息后流仍在写的话会立即重建消息，清空等于没清
     abortTopicStreams(id)
-    // 暂存需要删除的文件信息
-    let filesToDelete: FileMetadata[] = []
+    // 暂存需要删除的文件 ID（单个块内已去重，覆盖 IMAGE/FILE/VIDEO 与批量 generatedFiles）
+    let fileIdsToDelete: string[] = []
 
     try {
       await db.transaction('rw', [db.topics, db.message_blocks], async () => {
@@ -277,18 +276,7 @@ export const TopicManager = {
         if (blockIds.length > 0) {
           // 删除 block 之前先从 DB 里找出来
           const blocks = await db.message_blocks.where('id').anyOf(blockIds).toArray()
-
-          // 提取文件元数据（块级 file 字段 + 生成图批量落盘的 generatedFiles，均需回收）
-          filesToDelete = blocks
-            .filter(
-              (block): block is ImageMessageBlock | FileMessageBlock =>
-                block.type === MessageBlockType.IMAGE || block.type === MessageBlockType.FILE
-            )
-            .flatMap((block) => {
-              const generatedFiles = block.type === MessageBlockType.IMAGE ? (block.metadata?.generatedFiles ?? []) : []
-              return [block.file, ...generatedFiles]
-            })
-            .filter((file) => file !== undefined)
+          fileIdsToDelete = FileManager.extractBlockFileIds(blocks)
 
           await db.message_blocks.bulkDelete(blockIds)
         }
@@ -301,8 +289,8 @@ export const TopicManager = {
     }
 
     // 删除文件
-    if (filesToDelete.length > 0) {
-      await safeDeleteFiles(filesToDelete)
+    if (fileIdsToDelete.length > 0) {
+      await safeDeleteFiles(fileIdsToDelete.map((fileId) => ({ id: fileId }) as FileMetadata))
     }
   }
 }

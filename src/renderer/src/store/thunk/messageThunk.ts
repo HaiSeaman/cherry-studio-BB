@@ -3,6 +3,7 @@ import db from '@renderer/databases'
 import { transformMessagesAndFetch } from '@renderer/services/ApiService'
 import { dbService } from '@renderer/services/db'
 import FileManager from '@renderer/services/FileManager'
+import { getModelUniqId } from '@renderer/services/ModelService'
 import { BlockManager } from '@renderer/services/messageStreaming/BlockManager'
 import { createCallbacks } from '@renderer/services/messageStreaming/callbacks'
 import { createStreamProcessor, type StreamProcessorCallbacks } from '@renderer/services/StreamProcessingService'
@@ -215,11 +216,8 @@ const cleanupBlocksFiles = async (blockIds: string[]) => {
   if (blockIds.length === 0) return
   try {
     const blocks = await db.message_blocks.where('id').anyOf(blockIds).toArray()
-    const files = blocks
-      .filter((block) => block.type === MessageBlockType.FILE || block.type === MessageBlockType.IMAGE)
-      .map((block) => block.file)
-      .filter((file): file is FileMetadata => file !== undefined)
-    await Promise.all(files.map((file) => FileManager.deleteFile(file.id, false)))
+    const fileIds = FileManager.extractBlockFileIds(blocks)
+    await FileManager.deleteFileIds(fileIds)
   } catch (error) {
     logger.error('[cleanupBlocksFiles] Failed to decrement file counts:', error as Error)
   }
@@ -442,9 +440,9 @@ const fetchAndProcessAssistantResponseImpl = async (
     )
   } catch (error: any) {
     logger.error('Error in fetchAndProcessAssistantResponseImpl:', error)
-    // 统一错误处理：确保 loading 状态被正确设置，避免队列任务卡住
+    // 统一错误处理：先等待错误落库完成，再解除 loading，避免界面状态提前复位
     try {
-      callbacks.onError?.(error)
+      await callbacks.onError?.(error)
     } catch (callbackError) {
       logger.error('Error in onError callback:', callbackError as Error)
     } finally {
@@ -684,11 +682,21 @@ export const resendMessageThunk =
         })
       }
 
-      // 再处理新的重传（用户消息提及，但是现有助手消息中不存在提及的模型）
-      const originModelSet = new Set(assistantMessagesToReset.map((m) => m.model).filter((m) => m !== undefined))
-      const mentionedModelSet = new Set(userMessageToResend.mentions ?? [])
-      const newModelSet = new Set([...mentionedModelSet].filter((m) => !originModelSet.has(m)))
-      for (const model of newModelSet) {
+      // 先中止该 askId 的在途流并等旧任务完全退出，再执行重置与删块，
+      // 防止旧流在 await 期间向刚重置的新消息写入脏块或覆盖状态
+      abortCompletion(userMessageToResend.id)
+      await waitForTopicQueue(topicId)
+
+      // 再处理新的重传（按 getModelUniqId 比较，避免重载后不同对象引用导致重复建消息）
+      const originModelSet = new Set(
+        assistantMessagesToReset.map((m) => (m.model ? getModelUniqId(m.model) : undefined)).filter(Boolean)
+      )
+      const newModels = (userMessageToResend.mentions ?? []).filter((m) => !originModelSet.has(getModelUniqId(m)))
+      const seenNewModelIds = new Set<string>()
+      for (const model of newModels) {
+        const uniqId = getModelUniqId(model)
+        if (seenNewModelIds.has(uniqId)) continue
+        seenNewModelIds.add(uniqId)
         const assistantMessage = createAssistantMessage(assistant.id, topicId, {
           askId: userMessageToResend.id,
           model: model,
@@ -704,18 +712,19 @@ export const resendMessageThunk =
       await cleanupBlocksFiles(allBlockIdsToDelete)
 
       try {
-        if (allBlockIdsToDelete.length > 0) {
-          await db.message_blocks.bulkDelete(allBlockIdsToDelete)
-        }
         const finalMessagesToSave = selectMessagesForTopic(getState(), topicId)
-        await updateTopicMessagesMerged(topicId, finalMessagesToSave)
+        await db.transaction('rw', db.topics, db.message_blocks, async () => {
+          if (allBlockIdsToDelete.length > 0) {
+            await db.message_blocks.bulkDelete(allBlockIdsToDelete)
+          }
+          const topic = await db.topics.get(topicId)
+          if (topic) {
+            await db.topics.update(topicId, { messages: mergeMessagesById(topic.messages ?? [], finalMessagesToSave) })
+          }
+        })
       } catch (dbError) {
         logger.error('[resendMessageThunk] Error updating database:', dbError as Error)
       }
-
-      // 中止该 askId 的在途流并等旧任务退出（否则旧流会继续向同一消息写块/覆盖状态）
-      abortCompletion(userMessageToResend.id)
-      await waitForTopicQueue(topicId)
 
       const queue = getTopicQueue(topicId)
       for (const resetMsg of resetDataList) {
@@ -796,10 +805,14 @@ export const regenerateAssistantResponseThunk =
         return
       }
 
-      // 4. Get Block IDs to delete
+      // 4. 先中止该 askId 在途流并等旧任务退出，再重置消息与删块（避免旧流竞态写回脏块）
+      abortCompletion(askId)
+      await waitForTopicQueue(topicId)
+
+      // 5. Get Block IDs to delete
       const blockIdsToDelete = [...(messageToResetEntity.blocks || [])]
 
-      // 5. Reset the message entity in Redux
+      // 6. Reset the message entity in Redux
       const resetAssistantMsg = resetAssistantMessage(
         messageToResetEntity,
         // Grouped message (mentioned model message) should not reset model and modelId, always use the original model
@@ -823,12 +836,12 @@ export const regenerateAssistantResponseThunk =
         })
       )
 
-      // 6. Remove old blocks from Redux
+      // 7. Remove old blocks from Redux
       cleanupMultipleBlocks(dispatch, blockIdsToDelete)
       // Manual bulkDelete path: decrement file references ourselves
       await cleanupBlocksFiles(blockIdsToDelete)
 
-      // 7. Update DB: Save the reset message state within the topic and delete old blocks
+      // 8. Update DB: Save the reset message state within the topic and delete old blocks
       // Fetch the current state *after* Redux updates to get the latest message list
       // Use the selector to get the final ordered list of messages for the topic
       const finalMessagesToSave = selectMessagesForTopic(getState(), topicId)
@@ -843,10 +856,6 @@ export const regenerateAssistantResponseThunk =
           await db.message_blocks.bulkDelete(blockIdsToDelete)
         }
       })
-
-      // 8. 中止该 askId 在途流并等旧任务退出（重新生成时旧流不能继续写同一消息）
-      abortCompletion(askId)
-      await waitForTopicQueue(topicId)
 
       // 9. Add fetch/process call to the queue
       const queue = getTopicQueue(topicId)

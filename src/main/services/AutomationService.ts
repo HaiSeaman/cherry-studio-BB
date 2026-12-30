@@ -4,6 +4,7 @@ import * as fsp from 'node:fs/promises'
 import * as path from 'node:path'
 
 import { loggerService } from '@logger'
+import os from 'node:os'
 import { isWin } from '@main/constant'
 import { validatePath } from '@main/mcpServers/filesystem/types'
 import { writeWithLock } from '@main/utils/file'
@@ -58,7 +59,10 @@ const BLOCKED_WRITE_EXTENSIONS = new Set([
   '.dll',
   '.sys',
   '.lnk',
-  '.reg'
+  '.reg',
+  '.sh',
+  '.py',
+  '.command'
 ])
 
 /** daily/once 时间解析：HH:mm → 当天秒数 */
@@ -474,27 +478,33 @@ export class AutomationService {
     return [...roots].map((r) => path.resolve(r))
   }
 
-  /** C1：首次使用某根目录时，将其收录进持久化的已授权根列表 */
+  /** C1：首次使用某根目录时，将其收录进持久化的已授权根列表（拒绝盘符根/用户主目录等过宽路径） */
   private captureAuthorizedRoots(task: AutomationTask): void {
     const additions: string[] = []
     if (task.workDir) additions.push(path.resolve(task.workDir))
     for (const file of task.linkedFiles ?? []) additions.push(path.resolve(path.dirname(file)))
     if (additions.length === 0) return
+    const home = path.resolve(os.homedir())
     const roots = new Set(this.data.authorizedRoots ?? [])
-    for (const r of additions) roots.add(r)
+    for (const r of additions) {
+      if (path.parse(r).root === r || r === home) {
+        logger.warn('Automation: 拒绝将过宽目录加入授权根目录', { root: r })
+        continue
+      }
+      roots.add(r)
+    }
     this.data.authorizedRoots = [...roots]
   }
 
   /**
    * C1：路径白名单校验（realpath 后比较，可挡 `..`、绝对路径与符号链接逃逸）。
-   * 兼容策略：尚未配置任何授权根（历史数据/未设置输出目录）时放行，避免打断既有自动化；
-   * 一旦存在授权根，则仅允许落在这些根及其子目录内的路径。
+   * 未配置任何授权根时默认拒绝（fail-closed），避免任意读写本地文件系统。
    */
   private async resolveAllowedPath(requestedPath: string, action: string): Promise<string> {
     const roots = this.getAuthorizedRoots()
     if (roots.length === 0) {
-      logger.warn(`Automation ${action}: 未配置授权根目录，放行路径`, { path: requestedPath })
-      return path.resolve(requestedPath)
+      logger.warn(`Automation ${action}: 未配置授权根目录，拒绝访问路径`, { path: requestedPath })
+      throw new Error('未配置任务输出目录或关联文件目录，已拒绝访问本地路径')
     }
     for (const root of roots) {
       try {
@@ -506,15 +516,25 @@ export class AutomationService {
     throw new Error(`路径不在已授权目录内（仅允许任务中指定的输出目录/关联文件所在目录及其子目录）：${requestedPath}`)
   }
 
-  /** C1-b：拒绝写入系统启动项目录、应用数据目录与危险可执行扩展名 */
+  /** C1-b：拒绝写入系统启动项目录、应用数据目录、SSH/LaunchAgents 与危险可执行扩展名 */
   private assertSafeWriteTarget(resolvedPath: string): void {
+    const baseName = path.basename(resolvedPath)
+    // 拦截 Windows 尾部点号及 NTFS 备用数据流（盘符 C: 之后出现 ':'）
+    const withoutDrive = resolvedPath.replace(/^[A-Za-z]:/, '')
+    if (baseName.endsWith('.') || withoutDrive.includes(':')) {
+      throw new Error('拒绝写入包含非法尾部点号或备用数据流的路径')
+    }
     const ext = path.extname(resolvedPath).toLowerCase()
     if (BLOCKED_WRITE_EXTENSIONS.has(ext)) {
       throw new Error(`拒绝写入危险可执行文件类型（${ext}）`)
     }
-    let blockedDirs: string[] = []
+    let blockedDirs: string[] = [
+      path.join(os.homedir(), '.ssh'),
+      path.join(os.homedir(), 'Library', 'LaunchAgents')
+    ]
     try {
       blockedDirs = [
+        ...blockedDirs,
         app.getPath('userData'),
         path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup')
       ]
@@ -524,7 +544,7 @@ export class AutomationService {
     for (const dir of blockedDirs) {
       const rel = path.relative(path.resolve(dir), resolvedPath)
       if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) {
-        throw new Error('拒绝写入系统启动项或应用数据目录')
+        throw new Error('拒绝写入系统启动项、敏感配置或应用数据目录')
       }
     }
   }

@@ -120,7 +120,7 @@ describe('KnowledgeService.rebuildBase', () => {
     expect(mocks.files.every((f) => f.status === 'ready')).toBe(true)
   })
 
-  it('单个文件重建失败标记 error，不影响其他文件', async () => {
+  it('单个文件重建失败标记 error，不影响其他文件且保留该文件原有旧切块', async () => {
     mocks.extractText.mockRejectedValueOnce(new Error('源文件已被移动'))
 
     const result = await KnowledgeService.rebuildBase('b')
@@ -131,6 +131,9 @@ describe('KnowledgeService.rebuildBase', () => {
     expect(failed.status).toBe('error')
     expect(failed.error_message).toContain('源文件已被移动')
     expect(ok.status).toBe('ready')
-    expect(mocks.chunks).toHaveLength(1)
+    // 失败文件保留原有旧切块不丢数据；成功文件已完成新旧替换
+    expect(mocks.chunks).toHaveLength(2)
+    expect(mocks.chunks.some((c) => c.id === 'old1')).toBe(true)
+    expect(mocks.chunks.some((c) => c.id === 'old2')).toBe(false)
   })
 })
